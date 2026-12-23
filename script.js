@@ -2,10 +2,8 @@
 
 /**
  * G1436: Conduit Pantograph
- * Application foundation using vanilla HTML5 Canvas, CSS, and JavaScript.
- *
- * Organized into modular, reusable functions ready for puzzle mechanics,
- * level data, sprite rendering, and audio assets.
+ * Application foundation & futuristic sci-fi main menu controller
+ * using vanilla HTML5 Canvas, CSS, and JavaScript.
  */
 (function () {
   /* =========================================================================
@@ -19,6 +17,7 @@
     maxDeltaSeconds: 0.05,
     gridSpacing: 40,
     majorGridEvery: 4,
+    particleCount: 64,
     assetPaths: Object.freeze({
       images: "./assets/images/",
       audio: "./assets/audio/",
@@ -26,21 +25,25 @@
       fonts: "./assets/fonts/",
     }),
     colors: Object.freeze({
-      backgroundInner: "#102033",
-      backgroundOuter: "#09121d",
-      gridMinor: "rgba(92, 134, 178, 0.11)",
-      gridMajor: "rgba(92, 134, 178, 0.24)",
-      registration: "rgba(56, 198, 217, 0.45)",
-      amber: "#f0a83e",
-      amberSoft: "rgba(240, 168, 62, 0.18)",
-      cyan: "#38c6d9",
-      cyanSoft: "rgba(56, 198, 217, 0.14)",
-      textPrimary: "#e8eef5",
-      textSecondary: "#8ea3bc",
-      textMuted: "#5f7691",
-      panelBg: "rgba(13, 24, 38, 0.78)",
-      panelBorder: "rgba(57, 85, 117, 0.65)",
+      backgroundInner: "#0b1a33",
+      backgroundOuter: "#050a14",
+      gridMinor: "rgba(45, 125, 255, 0.12)",
+      gridMajor: "rgba(0, 240, 255, 0.22)",
+      registration: "rgba(0, 240, 255, 0.5)",
+      amber: "#b565ff",
+      cyan: "#00f0ff",
+      cyanSoft: "rgba(0, 240, 255, 0.14)",
+      textPrimary: "#edf4ff",
+      textSecondary: "#98b2d6",
+      panelBg: "rgba(8, 17, 34, 0.82)",
+      panelBorder: "rgba(47, 82, 136, 0.7)",
     }),
+    sectors: Object.freeze([
+      { id: 1, code: "SECTOR 01", name: "Calibration", meta: "Tutorial • 4 Nodes" },
+      { id: 2, code: "SECTOR 02", name: "Relay Bridge", meta: "Standard • 6 Nodes" },
+      { id: 3, code: "SECTOR 03", name: "Phase Split", meta: "Intermediate • 8 Nodes" },
+      { id: 4, code: "SECTOR 04", name: "Core Conduit", meta: "Advanced • 10 Nodes" },
+    ]),
   });
 
   const GAME_PHASE = Object.freeze({
@@ -55,8 +58,12 @@
   function createInitialState() {
     return {
       phase: GAME_PHASE.READY,
+      menuOpen: true,
+      modalOpen: false,
+      activeSector: CONFIG.sectors[0],
       elapsedSeconds: 0,
       showGrid: true,
+      particlesEnabled: true,
       muted: false,
       dpr: 1,
       canvasScale: 1,
@@ -89,7 +96,6 @@
   }
 
   function preloadAssets(manifest) {
-    // Placeholder loader so future assets in ./assets/* slot in cleanly.
     const totalCount =
       manifest.images.length +
       manifest.sprites.length +
@@ -112,6 +118,7 @@
     return {
       canvasFrame: document.getElementById("canvas-frame"),
       canvas: document.getElementById("game-canvas"),
+      hudSector: document.getElementById("hud-sector"),
       hudPhase: document.getElementById("hud-phase"),
       hudFps: document.getElementById("hud-fps"),
       hudPointer: document.getElementById("hud-pointer"),
@@ -119,6 +126,15 @@
       btnReset: document.getElementById("btn-reset"),
       btnMute: document.getElementById("btn-mute"),
       btnGrid: document.getElementById("btn-grid"),
+      btnOpenMenu: document.getElementById("btn-open-menu"),
+      mainMenu: document.getElementById("main-menu"),
+      menuParticles: document.getElementById("menu-particles"),
+      menuButtons: document.querySelectorAll("[data-menu-action]"),
+      modalBackdrop: document.getElementById("menu-modal-backdrop"),
+      modalEyebrow: document.getElementById("modal-eyebrow"),
+      modalTitle: document.getElementById("modal-title"),
+      modalBody: document.getElementById("modal-body"),
+      btnModalClose: document.getElementById("btn-modal-close"),
     };
   }
 
@@ -179,7 +195,208 @@
   }
 
   /* =========================================================================
-   * 4. State Transitions & Audio Hook
+   * 4. Menu Particle System
+   * ========================================================================= */
+  function createParticleSystem(canvas, state) {
+    const ctx = canvas.getContext("2d");
+    const particles = [];
+    const palette = ["#00f0ff", "#2d7dff", "#b565ff"];
+    let width = 0;
+    let height = 0;
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width;
+      canvas.height = height;
+    }
+
+    function spawnParticle() {
+      return {
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 26,
+        vy: -10 - Math.random() * 24,
+        radius: 1 + Math.random() * 2.2,
+        alpha: 0.25 + Math.random() * 0.65,
+        color: palette[Math.floor(Math.random() * palette.length)],
+      };
+    }
+
+    function initParticles() {
+      resize();
+      particles.length = 0;
+      for (let i = 0; i < CONFIG.particleCount; i += 1) {
+        particles.push(spawnParticle());
+      }
+    }
+
+    function updateAndDraw(dt) {
+      if (!ctx || !state.menuOpen) return;
+      ctx.clearRect(0, 0, width, height);
+      if (!state.particlesEnabled) return;
+
+      for (let i = 0; i < particles.length; i += 1) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        if (p.y < -10) {
+          p.y = height + 10;
+          p.x = Math.random() * width;
+        }
+        if (p.x < -10) p.x = width + 10;
+        if (p.x > width + 10) p.x = -10;
+
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+
+    initParticles();
+    return { resize, updateAndDraw };
+  }
+
+  /* =========================================================================
+   * 5. Main Menu & Modal Controllers
+   * ========================================================================= */
+  function setMenuVisibility(elements, state, visible) {
+    state.menuOpen = visible;
+    elements.mainMenu.classList.toggle("is-visible", visible);
+    elements.mainMenu.setAttribute("aria-hidden", String(!visible));
+    if (!visible) {
+      closeModal(elements, state);
+      elements.canvas.focus();
+    }
+  }
+
+  function openModal(elements, state, eyebrow, title, htmlContent) {
+    state.modalOpen = true;
+    elements.modalEyebrow.textContent = eyebrow;
+    elements.modalTitle.textContent = title;
+    elements.modalBody.innerHTML = htmlContent;
+    elements.modalBackdrop.classList.add("is-open");
+    elements.modalBackdrop.setAttribute("aria-hidden", "false");
+  }
+
+  function closeModal(elements, state) {
+    state.modalOpen = false;
+    elements.modalBackdrop.classList.remove("is-open");
+    elements.modalBackdrop.setAttribute("aria-hidden", "true");
+  }
+
+  function showLevelSelectModal(elements, state, onSelectSector) {
+    const cardsHtml = CONFIG.sectors
+      .map(
+        (sector) =>
+          '<button type="button" class="level-card" data-sector-id="' +
+          sector.id +
+          '">' +
+          '<span class="level-code">' +
+          sector.code +
+          "</span>" +
+          '<span class="level-name">' +
+          sector.name +
+          "</span>" +
+          '<span class="level-meta">' +
+          sector.meta +
+          "</span>" +
+          "</button>"
+      )
+      .join("");
+
+    openModal(
+      elements,
+      state,
+      "SECTOR DIRECTORY",
+      "LEVEL SELECT",
+      '<div class="level-grid">' + cardsHtml + "</div>"
+    );
+
+    const cards = elements.modalBody.querySelectorAll("[data-sector-id]");
+    cards.forEach((card) => {
+      card.addEventListener("click", () => {
+        const id = Number(card.getAttribute("data-sector-id"));
+        const chosen = CONFIG.sectors.find((s) => s.id === id) || CONFIG.sectors[0];
+        onSelectSector(chosen);
+      });
+    });
+  }
+
+  function showHowToPlayModal(elements, state) {
+    const html =
+      '<ol class="guide-list">' +
+      "<li><strong>Route the Plasma:</strong> Align and link conduit segments between energy sources and pantograph receivers.</li>" +
+      "<li><strong>Pantograph Sync:</strong> Linked pantograph arms mirror movements across coupled nodes.</li>" +
+      "<li><strong>Controls:</strong> Use <kbd>Space</kbd> to Start/Pause, <kbd>R</kbd> to Reset, <kbd>G</kbd> to toggle the grid, and <kbd>Esc</kbd> to return to this menu.</li>" +
+      "</ol>";
+
+    openModal(elements, state, "OPERATOR BRIEFING", "HOW TO PLAY", html);
+  }
+
+  function showSettingsModal(elements, state, dispatch) {
+    const html =
+      '<div class="settings-list">' +
+      '<div class="setting-row">' +
+      '<div><span class="setting-label">Audio Output</span><span class="setting-desc">Toggle game sound effects and cues</span></div>' +
+      '<button type="button" class="btn" id="modal-toggle-mute">' +
+      (state.muted ? "Off" : "On") +
+      "</button>" +
+      "</div>" +
+      '<div class="setting-row">' +
+      '<div><span class="setting-label">Drafting Grid</span><span class="setting-desc">Show blueprint alignment grid on canvas</span></div>' +
+      '<button type="button" class="btn" id="modal-toggle-grid">' +
+      (state.showGrid ? "On" : "Off") +
+      "</button>" +
+      "</div>" +
+      '<div class="setting-row">' +
+      '<div><span class="setting-label">Menu Particles</span><span class="setting-desc">Animated plasma motes in main menu</span></div>' +
+      '<button type="button" class="btn" id="modal-toggle-particles">' +
+      (state.particlesEnabled ? "On" : "Off") +
+      "</button>" +
+      "</div>" +
+      "</div>";
+
+    openModal(elements, state, "SYSTEM PREFERENCES", "SETTINGS", html);
+
+    const btnMute = document.getElementById("modal-toggle-mute");
+    const btnGrid = document.getElementById("modal-toggle-grid");
+    const btnParticles = document.getElementById("modal-toggle-particles");
+
+    btnMute.addEventListener("click", () => {
+      dispatch("toggleMute");
+      btnMute.textContent = state.muted ? "Off" : "On";
+    });
+    btnGrid.addEventListener("click", () => {
+      dispatch("toggleGrid");
+      btnGrid.textContent = state.showGrid ? "On" : "Off";
+    });
+    btnParticles.addEventListener("click", () => {
+      state.particlesEnabled = !state.particlesEnabled;
+      btnParticles.textContent = state.particlesEnabled ? "On" : "Off";
+    });
+  }
+
+  function showCreditsModal(elements, state) {
+    const html =
+      '<div class="credits-block">' +
+      '<div class="credits-card"><span class="credits-role">Project</span><strong>G1436: Conduit Pantograph</strong></div>' +
+      '<div class="credits-card"><span class="credits-role">Architecture</span>Vanilla HTML5 Canvas, CSS3 Animations &amp; JavaScript</div>' +
+      '<div class="credits-card"><span class="credits-role">Interface</span>Futuristic Plasma Core &amp; Circuit HUD</div>' +
+      "</div>";
+
+    openModal(elements, state, "TRANSMISSION LOG", "CREDITS", html);
+  }
+
+  /* =========================================================================
+   * 6. State Transitions
    * ========================================================================= */
   function setGamePhase(state, nextPhase) {
     state.phase = nextPhase;
@@ -209,9 +426,9 @@
   }
 
   /* =========================================================================
-   * 5. Input & UI Binding
+   * 7. Input & UI Binding
    * ========================================================================= */
-  function bindInputListeners(canvas, state, onAction) {
+  function bindInputListeners(canvas, state, elements, dispatch) {
     function updatePointer(event) {
       const point = toLogicalCoordinates(canvas, event.clientX, event.clientY);
       state.input.pointerX = point.x;
@@ -247,18 +464,31 @@
       const key = event.key.toLowerCase();
       state.input.pressedKeys.add(key);
 
+      if (key === "escape") {
+        if (state.modalOpen) {
+          closeModal(elements, state);
+        } else {
+          setMenuVisibility(elements, state, !state.menuOpen);
+        }
+        return;
+      }
+
+      if (state.menuOpen) {
+        return;
+      }
+
       if (key === " " || key === "spacebar") {
         if (document.activeElement && document.activeElement.tagName === "BUTTON") {
           return;
         }
         event.preventDefault();
-        onAction("toggleRun");
+        dispatch("toggleRun");
       } else if (key === "r") {
-        onAction("reset");
+        dispatch("reset");
       } else if (key === "m") {
-        onAction("toggleMute");
+        dispatch("toggleMute");
       } else if (key === "g") {
-        onAction("toggleGrid");
+        dispatch("toggleGrid");
       }
     });
 
@@ -267,11 +497,49 @@
     });
   }
 
-  function bindUIControls(elements, onAction) {
-    elements.btnToggleRun.addEventListener("click", () => onAction("toggleRun"));
-    elements.btnReset.addEventListener("click", () => onAction("reset"));
-    elements.btnMute.addEventListener("click", () => onAction("toggleMute"));
-    elements.btnGrid.addEventListener("click", () => onAction("toggleGrid"));
+  function bindUIControls(elements, state, dispatch) {
+    elements.btnToggleRun.addEventListener("click", () => dispatch("toggleRun"));
+    elements.btnReset.addEventListener("click", () => dispatch("reset"));
+    elements.btnMute.addEventListener("click", () => dispatch("toggleMute"));
+    elements.btnGrid.addEventListener("click", () => dispatch("toggleGrid"));
+    elements.btnOpenMenu.addEventListener("click", () => {
+      setMenuVisibility(elements, state, true);
+    });
+
+    elements.btnModalClose.addEventListener("click", () => {
+      closeModal(elements, state);
+    });
+
+    elements.modalBackdrop.addEventListener("click", (event) => {
+      if (event.target === elements.modalBackdrop) {
+        closeModal(elements, state);
+      }
+    });
+
+    elements.menuButtons.forEach((button) => {
+      button.addEventListener("click", () => {
+        const action = button.getAttribute("data-menu-action");
+        if (action === "play") {
+          setMenuVisibility(elements, state, false);
+          setGamePhase(state, GAME_PHASE.RUNNING);
+          updateHUD(elements, state);
+        } else if (action === "levels") {
+          showLevelSelectModal(elements, state, (sector) => {
+            state.activeSector = sector;
+            resetSession(state);
+            setMenuVisibility(elements, state, false);
+            setGamePhase(state, GAME_PHASE.RUNNING);
+            updateHUD(elements, state);
+          });
+        } else if (action === "howto") {
+          showHowToPlayModal(elements, state);
+        } else if (action === "settings") {
+          showSettingsModal(elements, state, dispatch);
+        } else if (action === "credits") {
+          showCreditsModal(elements, state);
+        }
+      });
+    });
   }
 
   function formatPhaseLabel(phase) {
@@ -287,11 +555,13 @@
       ? "Pointer: " + Math.round(state.input.pointerX) + ", " + Math.round(state.input.pointerY)
       : "Pointer: --, --";
     const toggleLabel = state.phase === GAME_PHASE.RUNNING ? "Pause" : "Start";
+    const sectorText = state.activeSector.code + " · " + state.activeSector.name;
 
     const signature = [
       phaseLabel,
       fpsText,
       pointerText,
+      sectorText,
       state.muted ? "1" : "0",
       state.showGrid ? "1" : "0",
     ].join("|");
@@ -301,6 +571,7 @@
     }
     state.lastHudSignature = signature;
 
+    elements.hudSector.textContent = sectorText;
     elements.hudPhase.textContent = phaseLabel;
     elements.hudFps.textContent = fpsText;
     elements.hudPointer.textContent = pointerText;
@@ -312,7 +583,7 @@
   }
 
   /* =========================================================================
-   * 6. Simulation Update
+   * 8. Simulation & Canvas Rendering
    * ========================================================================= */
   function updateFpsMetrics(state, rawDt) {
     state.fpsAccumulator += rawDt;
@@ -326,14 +597,11 @@
   }
 
   function updateSimulation(state, dt) {
-    if (state.phase === GAME_PHASE.RUNNING) {
+    if (!state.menuOpen && state.phase === GAME_PHASE.RUNNING) {
       state.elapsedSeconds += dt;
     }
   }
 
-  /* =========================================================================
-   * 7. Reusable Canvas Rendering Helpers
-   * ========================================================================= */
   function drawBackground(ctx) {
     const cx = CONFIG.logicalWidth * 0.5;
     const cy = CONFIG.logicalHeight * 0.5;
@@ -352,7 +620,6 @@
     ctx.save();
     ctx.lineWidth = 1;
 
-    // Minor lines
     ctx.strokeStyle = CONFIG.colors.gridMinor;
     ctx.beginPath();
     for (let x = step; x < CONFIG.logicalWidth; x += step) {
@@ -367,7 +634,6 @@
     }
     ctx.stroke();
 
-    // Major lines
     ctx.strokeStyle = CONFIG.colors.gridMajor;
     ctx.beginPath();
     for (let x = majorStep; x < CONFIG.logicalWidth; x += majorStep) {
@@ -392,27 +658,18 @@
     ctx.strokeStyle = CONFIG.colors.registration;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-
-    // Top-left
     ctx.moveTo(margin, margin + len);
     ctx.lineTo(margin, margin);
     ctx.lineTo(margin + len, margin);
-
-    // Top-right
     ctx.moveTo(w - margin - len, margin);
     ctx.lineTo(w - margin, margin);
     ctx.lineTo(w - margin, margin + len);
-
-    // Bottom-left
     ctx.moveTo(margin, h - margin - len);
     ctx.lineTo(margin, h - margin);
     ctx.lineTo(margin + len, h - margin);
-
-    // Bottom-right
     ctx.moveTo(w - margin - len, h - margin);
     ctx.lineTo(w - margin, h - margin);
     ctx.lineTo(w - margin, h - margin - len);
-
     ctx.stroke();
     ctx.restore();
   }
@@ -427,14 +684,12 @@
     ctx.save();
     ctx.translate(cx, cy);
 
-    // Outer calibration ring
     ctx.strokeStyle = CONFIG.colors.panelBorder;
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, 128, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Animated conduit arc (placeholder heartbeat confirming active loop)
     const startAngle = -Math.PI * 0.5 + state.elapsedSeconds * 0.7;
     ctx.strokeStyle = state.phase === GAME_PHASE.RUNNING
       ? CONFIG.colors.cyan
@@ -444,9 +699,8 @@
     ctx.arc(0, 0, 128, startAngle, startAngle + Math.PI * 0.35);
     ctx.stroke();
 
-    // Subtle pantograph-inspired geometric diamond placeholder
     const arm = 72 + pulse * 6;
-    ctx.strokeStyle = "rgba(240, 168, 62, 0.45)";
+    ctx.strokeStyle = "rgba(181, 101, 255, 0.55)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(0, -arm);
@@ -456,7 +710,6 @@
     ctx.closePath();
     ctx.stroke();
 
-    // Joint nodes
     const joints = [
       [0, -arm],
       [arm, 0],
@@ -474,7 +727,6 @@
       ctx.stroke();
     }
 
-    // Center hub
     ctx.fillStyle = CONFIG.colors.cyanSoft;
     ctx.strokeStyle = CONFIG.colors.cyan;
     ctx.lineWidth = 1.5;
@@ -500,7 +752,11 @@
 
     ctx.fillStyle = CONFIG.colors.cyan;
     ctx.font = "600 13px ui-monospace, 'SFMono-Regular', Menlo, monospace";
-    ctx.fillText(CONFIG.subtitle, cx, baseY + 30);
+    ctx.fillText(
+      state.activeSector.code + " — " + state.activeSector.name.toUpperCase(),
+      cx,
+      baseY + 30
+    );
 
     const statusLine =
       state.phase === GAME_PHASE.RUNNING
@@ -600,9 +856,9 @@
   }
 
   /* =========================================================================
-   * 8. Game Loop & Initialization
+   * 9. Game Loop & Initialization
    * ========================================================================= */
-  function createGameLoop(ctx, elements, state) {
+  function createGameLoop(ctx, elements, state, particleSystem) {
     let rafId = 0;
     let lastTimestamp = null;
 
@@ -617,6 +873,7 @@
       const clampedDt = Math.min(rawDt, CONFIG.maxDeltaSeconds);
       updateFpsMetrics(state, rawDt);
       updateSimulation(state, clampedDt);
+      particleSystem.updateAndDraw(clampedDt);
       renderFrame(ctx, state);
       updateHUD(elements, state);
 
@@ -660,6 +917,7 @@
     const ctx = createCanvasContext(elements.canvas);
     const state = createInitialState();
     const manifest = createAssetManifest();
+    const particleSystem = createParticleSystem(elements.menuParticles, state);
 
     const dispatch = (action) => {
       handleAction(state, action);
@@ -667,12 +925,15 @@
     };
 
     resizeCanvas(elements, ctx, state);
-    window.addEventListener("resize", () => resizeCanvas(elements, ctx, state));
+    window.addEventListener("resize", () => {
+      resizeCanvas(elements, ctx, state);
+      particleSystem.resize();
+    });
 
-    bindInputListeners(elements.canvas, state, dispatch);
-    bindUIControls(elements, dispatch);
+    bindInputListeners(elements.canvas, state, elements, dispatch);
+    bindUIControls(elements, state, dispatch);
 
-    const loop = createGameLoop(ctx, elements, state);
+    const loop = createGameLoop(ctx, elements, state, particleSystem);
     loop.start();
 
     preloadAssets(manifest)

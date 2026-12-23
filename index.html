@@ -3,20 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="G1436: Conduit Pantograph — 2D HTML5 puzzle game foundation built with vanilla HTML, CSS, and JavaScript.">
-  <meta name="theme-color" content="#0d1520">
+  <meta name="description" content="G1436: Conduit Pantograph — 2D HTML5 sci-fi puzzle game.">
+  <meta name="theme-color" content="#050a14">
   <title>G1436: Conduit Pantograph</title>
   <link rel="stylesheet" href="./style.css">
   <script src="./script.js" defer></script>
 </head>
 <body>
   <div class="app-shell">
+    <!-- Top HUD Bar (visible during gameplay) -->
     <header class="hud-bar" aria-label="Game header">
       <div class="brand">
         <span class="brand-code" aria-hidden="true">G1436</span>
         <div class="brand-text">
           <h1 class="brand-title">Conduit Pantograph</h1>
-          <span class="brand-subtitle">HTML5 Canvas Foundation</span>
+          <span class="brand-subtitle" id="hud-sector">Sector 01 &middot; Calibration</span>
         </div>
       </div>
 
@@ -36,9 +37,11 @@
         <button type="button" class="btn" id="btn-reset">Reset</button>
         <button type="button" class="btn" id="btn-mute" aria-pressed="false">Audio: On</button>
         <button type="button" class="btn" id="btn-grid" aria-pressed="true">Grid: On</button>
+        <button type="button" class="btn btn-ghost" id="btn-open-menu">Menu</button>
       </nav>
     </header>
 
+    <!-- Main Canvas Stage -->
     <main class="stage-container">
       <div class="canvas-frame" id="canvas-frame">
         <canvas
@@ -56,6 +59,7 @@
       </noscript>
     </main>
 
+    <!-- Footer Status Bar -->
     <footer class="status-bar" aria-label="Controls and status">
       <span class="status-hint">
         <kbd>Space</kbd> Start / Pause
@@ -65,9 +69,158 @@
         <kbd>G</kbd> Toggle Grid
         <span class="hint-sep" aria-hidden="true">&middot;</span>
         <kbd>M</kbd> Mute
+        <span class="hint-sep" aria-hidden="true">&middot;</span>
+        <kbd>Esc</kbd> Menu
       </span>
       <span class="status-readout" id="hud-pointer">Pointer: --, --</span>
     </footer>
   </div>
+
+  <!-- Futuristic Sci-Fi Main Menu Overlay -->
+  <section
+    class="main-menu is-visible"
+    id="main-menu"
+    aria-label="Main Menu"
+    aria-hidden="false"
+  >
+    <!-- Animated Background Particles Canvas -->
+    <canvas class="menu-particles" id="menu-particles" aria-hidden="true"></canvas>
+
+    <!-- Glowing Blue & Violet Circuit Patterns -->
+    <svg
+      class="circuit-backdrop"
+      viewBox="0 0 1440 900"
+      preserveAspectRatio="xMidYMid slice"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="grad-cyan-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.75" />
+          <stop offset="100%" stop-color="#2d7dff" stop-opacity="0.25" />
+        </linearGradient>
+        <linearGradient id="grad-violet-blue" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#b565ff" stop-opacity="0.75" />
+          <stop offset="100%" stop-color="#2d7dff" stop-opacity="0.2" />
+        </linearGradient>
+      </defs>
+
+      <!-- Left Circuit Traces -->
+      <g class="circuit-group circuit-left">
+        <path class="circuit-line line-blue" d="M-20 180 H190 L250 240 H410 L460 290 H560" />
+        <path class="circuit-line line-violet" d="M-20 310 H140 L200 370 H350 L410 310 H520" />
+        <path class="circuit-line line-cyan" d="M-20 620 H180 L240 560 H400 L460 620 H590" />
+        <path class="circuit-line line-violet" d="M90 900 V720 L160 650 V490 L220 430 H340" />
+        <circle class="circuit-node node-cyan" cx="410" cy="240" r="4" />
+        <circle class="circuit-node node-violet" cx="350" cy="370" r="4" />
+        <circle class="circuit-node node-cyan" cx="400" cy="560" r="4" />
+        <circle class="circuit-node node-blue" cx="560" cy="290" r="5" />
+      </g>
+
+      <!-- Right Circuit Traces -->
+      <g class="circuit-group circuit-right">
+        <path class="circuit-line line-violet" d="M1460 200 H1250 L1190 260 H1020 L970 310 H870" />
+        <path class="circuit-line line-cyan" d="M1460 350 H1290 L1220 420 H1060 L1000 360 H900" />
+        <path class="circuit-line line-blue" d="M1460 640 H1260 L1200 580 H1040 L980 640 H860" />
+        <path class="circuit-line line-cyan" d="M1330 900 V710 L1260 640 V500 L1200 440 H1090" />
+        <circle class="circuit-node node-violet" cx="1020" cy="260" r="4" />
+        <circle class="circuit-node node-cyan" cx="1060" cy="420" r="4" />
+        <circle class="circuit-node node-blue" cx="1040" cy="580" r="4" />
+        <circle class="circuit-node node-violet" cx="870" cy="310" r="5" />
+      </g>
+    </svg>
+
+    <!-- Animated Plasma Energy Core -->
+    <div class="plasma-core-wrap" aria-hidden="true">
+      <div class="plasma-aura"></div>
+      <div class="plasma-ring ring-outer"></div>
+      <div class="plasma-ring ring-mid"></div>
+      <div class="plasma-ring ring-inner"></div>
+      <div class="plasma-nucleus"></div>
+    </div>
+
+    <!-- Main Menu Content -->
+    <div class="menu-shell">
+      <header class="menu-header">
+        <div class="menu-badge">
+          <span class="badge-dot"></span>
+          <span>SYSTEM ONLINE &middot; PROTOCOL G1436</span>
+        </div>
+        <h2 class="menu-title">
+          <span class="title-code">G1436</span>
+          <span class="title-main">CONDUIT PANTOGRAPH</span>
+        </h2>
+        <p class="menu-tagline">
+          Synchronize the plasma conduits. Link the pantograph nodes.
+        </p>
+      </header>
+
+      <nav class="menu-nav" aria-label="Primary menu">
+        <button type="button" class="menu-btn menu-btn-primary" data-menu-action="play">
+          <span class="btn-index">01</span>
+          <span class="btn-label">PLAY GAME</span>
+          <span class="btn-arrow" aria-hidden="true">&#9656;</span>
+        </button>
+        <button type="button" class="menu-btn" data-menu-action="levels">
+          <span class="btn-index">02</span>
+          <span class="btn-label">LEVEL SELECT</span>
+          <span class="btn-arrow" aria-hidden="true">&#9656;</span>
+        </button>
+        <button type="button" class="menu-btn" data-menu-action="howto">
+          <span class="btn-index">03</span>
+          <span class="btn-label">HOW TO PLAY</span>
+          <span class="btn-arrow" aria-hidden="true">&#9656;</span>
+        </button>
+        <button type="button" class="menu-btn" data-menu-action="settings">
+          <span class="btn-index">04</span>
+          <span class="btn-label">SETTINGS</span>
+          <span class="btn-arrow" aria-hidden="true">&#9656;</span>
+        </button>
+        <button type="button" class="menu-btn" data-menu-action="credits">
+          <span class="btn-index">05</span>
+          <span class="btn-label">CREDITS</span>
+          <span class="btn-arrow" aria-hidden="true">&#9656;</span>
+        </button>
+      </nav>
+
+      <footer class="menu-footer">
+        <span>BUILD v0.1.0 &middot; HTML5 CANVAS ENGINE</span>
+        <span class="menu-footer-sep">&middot;</span>
+        <span>USE MOUSE OR <kbd>ENTER</kbd> TO SELECT</span>
+      </footer>
+    </div>
+
+    <!-- Sub-Panel Modal Overlay -->
+    <div
+      class="menu-modal-backdrop"
+      id="menu-modal-backdrop"
+      aria-hidden="true"
+    >
+      <div
+        class="menu-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="modal-title"
+      >
+        <div class="modal-header">
+          <div>
+            <span class="modal-eyebrow" id="modal-eyebrow">SUBSYSTEM</span>
+            <h3 class="modal-title" id="modal-title">Panel</h3>
+          </div>
+          <button
+            type="button"
+            class="modal-close"
+            id="btn-modal-close"
+            aria-label="Close panel"
+          >
+            &times;
+          </button>
+        </div>
+
+        <div class="modal-body" id="modal-body">
+          <!-- Dynamically populated by script.js -->
+        </div>
+      </div>
+    </div>
+  </section>
 </body>
 </html>
