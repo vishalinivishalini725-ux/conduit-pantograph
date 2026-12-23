@@ -59,6 +59,7 @@
     return {
       phase: GAME_PHASE.READY,
       menuOpen: true,
+      introOpen: false,
       modalOpen: false,
       activeSector: CONFIG.sectors[0],
       elapsedSeconds: 0,
@@ -135,6 +136,9 @@
       modalTitle: document.getElementById("modal-title"),
       modalBody: document.getElementById("modal-body"),
       btnModalClose: document.getElementById("btn-modal-close"),
+      introScreen: document.getElementById("intro-screen"),
+      btnStartMission: document.getElementById("btn-start-mission"),
+      btnSkipIntro: document.getElementById("btn-skip-intro"),
     };
   }
 
@@ -273,8 +277,30 @@
     elements.mainMenu.setAttribute("aria-hidden", String(!visible));
     if (!visible) {
       closeModal(elements, state);
+      if (!state.introOpen) {
+        elements.canvas.focus();
+      }
+    }
+  }
+
+  function setIntroVisibility(elements, state, visible) {
+    state.introOpen = visible;
+    elements.introScreen.classList.toggle("is-visible", visible);
+    elements.introScreen.setAttribute("aria-hidden", String(!visible));
+    if (visible) {
+      elements.btnStartMission.focus();
+    } else {
       elements.canvas.focus();
     }
+  }
+
+  function launchLevelOne(elements, state) {
+    state.activeSector = CONFIG.sectors[0];
+    resetSession(state);
+    setIntroVisibility(elements, state, false);
+    setMenuVisibility(elements, state, false);
+    setGamePhase(state, GAME_PHASE.RUNNING);
+    updateHUD(elements, state);
   }
 
   function openModal(elements, state, eyebrow, title, htmlContent) {
@@ -467,13 +493,15 @@
       if (key === "escape") {
         if (state.modalOpen) {
           closeModal(elements, state);
+        } else if (state.introOpen) {
+          launchLevelOne(elements, state);
         } else {
           setMenuVisibility(elements, state, !state.menuOpen);
         }
         return;
       }
 
-      if (state.menuOpen) {
+      if (state.menuOpen || state.introOpen) {
         return;
       }
 
@@ -521,8 +549,7 @@
         const action = button.getAttribute("data-menu-action");
         if (action === "play") {
           setMenuVisibility(elements, state, false);
-          setGamePhase(state, GAME_PHASE.RUNNING);
-          updateHUD(elements, state);
+          setIntroVisibility(elements, state, true);
         } else if (action === "levels") {
           showLevelSelectModal(elements, state, (sector) => {
             state.activeSector = sector;
@@ -539,6 +566,14 @@
           showCreditsModal(elements, state);
         }
       });
+    });
+
+    elements.btnStartMission.addEventListener("click", () => {
+      launchLevelOne(elements, state);
+    });
+
+    elements.btnSkipIntro.addEventListener("click", () => {
+      launchLevelOne(elements, state);
     });
   }
 

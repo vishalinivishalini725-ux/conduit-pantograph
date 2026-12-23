@@ -222,5 +222,106 @@
       </div>
     </div>
   </section>
+
+  <!-- Cinematic Story Introduction Screen -->
+  <section
+    class="intro-screen"
+    id="intro-screen"
+    aria-label="Mission Introduction"
+    aria-hidden="true"
+  >
+    <!-- Futuristic Animated Power Station Background -->
+    <div class="power-station-bg" aria-hidden="true">
+      <div class="station-sky-glow"></div>
+      <svg
+        class="station-svg"
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMax slice"
+      >
+        <defs>
+          <linearGradient id="tower-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#172c52" />
+            <stop offset="100%" stop-color="#070e1d" />
+          </linearGradient>
+          <linearGradient id="beam-cyan" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#00f0ff" stop-opacity="0.7" />
+            <stop offset="100%" stop-color="#00f0ff" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="beam-violet" x1="0%" y1="100%" x2="0%" y2="0%">
+            <stop offset="0%" stop-color="#b565ff" stop-opacity="0.65" />
+            <stop offset="100%" stop-color="#b565ff" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+
+        <!-- Distant City & Substation Silhouettes -->
+        <g class="station-skyline">
+          <rect x="60" y="540" width="90" height="360" fill="url(#tower-grad)" />
+          <rect x="190" y="480" width="120" height="420" fill="url(#tower-grad)" />
+          <rect x="360" y="560" width="80" height="340" fill="url(#tower-grad)" />
+          <rect x="1000" y="530" width="95" height="370" fill="url(#tower-grad)" />
+          <rect x="1140" y="460" width="130" height="440" fill="url(#tower-grad)" />
+          <rect x="1310" y="570" width="85" height="330" fill="url(#tower-grad)" />
+        </g>
+
+        <!-- Central Plasma Power Station -->
+        <g class="station-core-structure">
+          <polygon points="520,900 580,520 860,520 920,900" fill="url(#tower-grad)" stroke="#2d7dff" stroke-opacity="0.35" stroke-width="2" />
+          <rect x="650" y="410" width="140" height="110" fill="#0d1b36" stroke="#00f0ff" stroke-opacity="0.45" stroke-width="2" />
+          <rect class="station-beam beam-1" x="712" y="120" width="16" height="290" fill="url(#beam-cyan)" />
+          <rect class="station-beam beam-2" x="242" y="210" width="10" height="270" fill="url(#beam-violet)" />
+          <rect class="station-beam beam-3" x="1198" y="190" width="10" height="270" fill="url(#beam-violet)" />
+
+          <!-- Substation Pylon Windows / Energy Cells -->
+          <rect class="pylon-cell" x="674" y="438" width="24" height="10" rx="2" />
+          <rect class="pylon-cell delay-1" x="742" y="438" width="24" height="10" rx="2" />
+          <rect class="pylon-cell delay-2" x="674" y="464" width="24" height="10" rx="2" />
+          <rect class="pylon-cell" x="742" y="464" width="24" height="10" rx="2" />
+        </g>
+
+        <!-- Conduit Power Lines -->
+        <path class="station-conduit" d="M0 710 H480 L560 630 H880 L960 710 H1440" />
+        <path class="station-conduit conduit-violet" d="M0 760 H420 L510 680 H930 L1020 760 H1440" />
+      </svg>
+    </div>
+
+    <!-- Top-Right Skip Intro Control -->
+    <button type="button" class="btn-skip-intro" id="btn-skip-intro">
+      SKIP INTRO <span aria-hidden="true">&raquo;</span>
+    </button>
+
+    <!-- Story & Mission Briefing Card -->
+    <div class="intro-card">
+      <div class="intro-eyebrow">
+        <span class="badge-dot"></span>
+        <span>EMERGENCY TRANSMISSION &middot; SECTOR 01</span>
+      </div>
+
+      <h2 class="intro-title">THE GRID HAS FALLEN</h2>
+
+      <div class="intro-story">
+        <p class="story-line line-1">
+          A city-wide cascade has collapsed the <strong>plasma-conduit network</strong>, leaving the metropolis in darkness.
+        </p>
+        <p class="story-line line-2">
+          As a junior energy engineer, you are assigned to restore all <strong>five major substation systems</strong>.
+        </p>
+      </div>
+
+      <div class="briefing-box">
+        <span class="briefing-label">MISSION BRIEFING</span>
+        <p class="briefing-text">
+          Operate the <strong>Plasma Pantograph</strong> to copy miniature blueprints onto giant energy walls and connect <strong>opposite polarity blocks</strong> to reignite the grid.
+        </p>
+      </div>
+
+      <div class="intro-actions">
+        <button type="button" class="menu-btn menu-btn-primary intro-start-btn" id="btn-start-mission">
+          <span class="btn-index">01</span>
+          <span class="btn-label">START MISSION</span>
+          <span class="btn-arrow" aria-hidden="true">&#9656;</span>
+        </button>
+      </div>
+    </div>
+  </section>
 </body>
 </html>

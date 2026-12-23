@@ -956,3 +956,261 @@ kbd {
     flex-wrap: wrap;
   }
 }
+
+/* =========================================================================
+ * Cinematic Story Introduction Screen
+ * ========================================================================= */
+.intro-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, rgba(45, 125, 255, 0.16), transparent 60%), #040812;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(1.02);
+  transition: opacity 380ms ease, transform 380ms ease, visibility 380ms ease;
+}
+
+.intro-screen.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.power-station-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.station-sky-glow {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 45%, rgba(0, 240, 255, 0.15), transparent 52%),
+    radial-gradient(circle at 20% 70%, rgba(181, 101, 255, 0.12), transparent 45%),
+    radial-gradient(circle at 80% 70%, rgba(45, 125, 255, 0.12), transparent 45%);
+  animation: plasmaBreathe 5s ease-in-out infinite alternate;
+}
+
+.station-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.85;
+}
+
+.station-beam {
+  animation: beamPulse 3.2s ease-in-out infinite alternate;
+}
+
+.station-beam.beam-2 {
+  animation-delay: 0.7s;
+}
+
+.station-beam.beam-3 {
+  animation-delay: 1.3s;
+}
+
+.pylon-cell {
+  fill: var(--neon-cyan);
+  opacity: 0.25;
+  animation: cellFlicker 2.4s ease-in-out infinite alternate;
+}
+
+.pylon-cell.delay-1 {
+  animation-delay: 0.6s;
+}
+
+.pylon-cell.delay-2 {
+  animation-delay: 1.2s;
+}
+
+.station-conduit {
+  fill: none;
+  stroke: rgba(0, 240, 255, 0.45);
+  stroke-width: 2;
+  stroke-dasharray: 20 14;
+  filter: drop-shadow(0 0 8px rgba(0, 240, 255, 0.55));
+  animation: circuitFlow 8s linear infinite;
+}
+
+.station-conduit.conduit-violet {
+  stroke: rgba(181, 101, 255, 0.45);
+  filter: drop-shadow(0 0 8px rgba(181, 101, 255, 0.55));
+  animation-direction: reverse;
+  animation-duration: 10s;
+}
+
+@keyframes beamPulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+@keyframes cellFlicker {
+  0%, 100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+
+.btn-skip-intro {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.5rem;
+  z-index: 5;
+  appearance: none;
+  padding: 0.48rem 0.9rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(0, 240, 255, 0.38);
+  background: rgba(8, 17, 34, 0.78);
+  backdrop-filter: blur(8px);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.btn-skip-intro:hover {
+  color: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+  box-shadow: 0 0 14px rgba(0, 240, 255, 0.25);
+}
+
+.intro-card {
+  position: relative;
+  z-index: 4;
+  width: min(92vw, 620px);
+  padding: 2rem 2.1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(0, 240, 255, 0.35);
+  background: linear-gradient(160deg, rgba(10, 20, 40, 0.88), rgba(6, 12, 24, 0.94));
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.65),
+    0 0 36px rgba(45, 125, 255, 0.18);
+}
+
+.intro-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  color: var(--neon-cyan);
+  margin-bottom: 0.75rem;
+}
+
+.intro-title {
+  margin: 0 0 1rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3.4vw, 2.05rem);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  text-shadow: 0 0 18px rgba(0, 240, 255, 0.38);
+}
+
+.intro-story {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.story-line {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.story-line strong {
+  color: #ffffff;
+}
+
+.intro-screen.is-visible .story-line.line-1 {
+  animation: introReveal 550ms ease 180ms forwards;
+}
+
+.intro-screen.is-visible .story-line.line-2 {
+  animation: introReveal 550ms ease 460ms forwards;
+}
+
+.briefing-box {
+  padding: 0.95rem 1.1rem;
+  margin-bottom: 1.45rem;
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--neon-violet);
+  background: rgba(18, 33, 61, 0.65);
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.intro-screen.is-visible .briefing-box {
+  animation: introReveal 550ms ease 760ms forwards;
+}
+
+.briefing-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--neon-violet);
+  margin-bottom: 0.35rem;
+}
+
+.briefing-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.briefing-text strong {
+  color: var(--neon-cyan);
+}
+
+.intro-actions {
+  display: flex;
+  justify-content: flex-end;
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.intro-screen.is-visible .intro-actions {
+  animation: introReveal 500ms ease 1020ms forwards;
+}
+
+.intro-start-btn {
+  max-width: 280px;
+}
+
+@keyframes introReveal {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
