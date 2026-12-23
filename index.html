@@ -417,5 +417,39 @@
       </footer>
     </div>
   </section>
+
+  <!-- Level Selection Screen -->
+  <section
+    class="levels-screen"
+    id="levels-screen"
+    aria-label="Level Selection"
+    aria-hidden="true"
+  >
+    <div class="levels-panel">
+      <header class="levels-header">
+        <div>
+          <span class="modal-eyebrow">SUBSTATION NETWORK &middot; 5 SECTORS</span>
+          <h2 class="levels-title">LEVEL SELECT</h2>
+        </div>
+        <button type="button" class="btn btn-ghost" id="btn-levels-back">
+          &larr; BACK
+        </button>
+      </header>
+
+      <!-- Progress Indicator -->
+      <div class="levels-progress" aria-live="polite">
+        <div class="progress-meta">
+          <span id="levels-progress-text">CAMPAIGN PROGRESS: 0 / 5 SECTORS</span>
+          <span id="levels-stars-text">0 / 15 &#9733;</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="levels-progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- 5 Mission Cards Grid (populated by script.js) -->
+      <div class="levels-grid" id="levels-grid"></div>
+    </div>
+  </section>
 </body>
 </html>

@@ -39,11 +39,48 @@
       panelBorder: "rgba(47, 82, 136, 0.7)",
     }),
     sectors: Object.freeze([
-      { id: 1, code: "SECTOR 01", name: "Calibration", meta: "Tutorial • 4 Nodes" },
-      { id: 2, code: "SECTOR 02", name: "Relay Bridge", meta: "Standard • 6 Nodes" },
-      { id: 3, code: "SECTOR 03", name: "Phase Split", meta: "Intermediate • 8 Nodes" },
-      { id: 4, code: "SECTOR 04", name: "Core Conduit", meta: "Advanced • 10 Nodes" },
+      {
+        id: 1,
+        code: "LEVEL 01",
+        name: "Power Initiation",
+        difficulty: "Beginner",
+        theme: "cyan",
+        description: "Calibrate the pantograph and pair your first opposite-polarity conduit blocks.",
+      },
+      {
+        id: 2,
+        code: "LEVEL 02",
+        name: "Voltage Crossing",
+        difficulty: "Standard",
+        theme: "blue",
+        description: "Route dual plasma bridges across intersecting substation channels.",
+      },
+      {
+        id: 3,
+        code: "LEVEL 03",
+        name: "The Plasma Maze",
+        difficulty: "Intermediate",
+        theme: "violet",
+        description: "Navigate tight blueprint corridors while scaling nodes onto the energy wall.",
+      },
+      {
+        id: 4,
+        code: "LEVEL 04",
+        name: "Reactor Overload",
+        difficulty: "Hard",
+        theme: "amber",
+        description: "Stabilize high-output conduits before active voltage surges destabilize the grid.",
+      },
+      {
+        id: 5,
+        code: "LEVEL 05",
+        name: "The Final Conduit",
+        difficulty: "Master",
+        theme: "magenta",
+        description: "Restore the central city core under strict timer pressure and full-scale routing.",
+      },
     ]),
+    storageKey: "g1436_conduit_progress_v1",
   });
 
   const GAME_PHASE = Object.freeze({
@@ -61,7 +98,9 @@
       menuOpen: true,
       introOpen: false,
       howtoOpen: false,
+      levelsOpen: false,
       modalOpen: false,
+      progress: loadProgress(),
       activeSector: CONFIG.sectors[0],
       elapsedSeconds: 0,
       showGrid: true,
@@ -76,6 +115,30 @@
       lastHudSignature: "",
       input: createInputState(),
     };
+  }
+
+  function loadProgress() {
+    const fallback = { unlockedMax: 1, completed: {}, stars: {} };
+    try {
+      const raw = window.localStorage.getItem(CONFIG.storageKey);
+      if (!raw) return fallback;
+      const parsed = JSON.parse(raw);
+      return {
+        unlockedMax: Math.max(1, Number(parsed.unlockedMax) || 1),
+        completed: parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {},
+        stars: parsed.stars && typeof parsed.stars === "object" ? parsed.stars : {},
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  function saveProgress(progress) {
+    try {
+      window.localStorage.setItem(CONFIG.storageKey, JSON.stringify(progress));
+    } catch {
+      // Ignore storage quota / privacy mode errors cleanly.
+    }
   }
 
   function createInputState() {
@@ -143,6 +206,12 @@
       howtoScreen: document.getElementById("howto-screen"),
       btnHowtoBack: document.getElementById("btn-howto-back"),
       btnHowtoBackBottom: document.getElementById("btn-howto-back-bottom"),
+      levelsScreen: document.getElementById("levels-screen"),
+      levelsGrid: document.getElementById("levels-grid"),
+      levelsProgressText: document.getElementById("levels-progress-text"),
+      levelsStarsText: document.getElementById("levels-stars-text"),
+      levelsProgressFill: document.getElementById("levels-progress-fill"),
+      btnLevelsBack: document.getElementById("btn-levels-back"),
     };
   }
 
@@ -304,6 +373,95 @@
     elements.howtoScreen.setAttribute("aria-hidden", String(!visible));
     if (visible) {
       elements.btnHowtoBack.focus();
+    }
+  }
+
+  function renderLevelsScreen(elements, state) {
+    const completedCount = CONFIG.sectors.filter((s) => Boolean(state.progress.completed[s.id])).length;
+    const totalStars = CONFIG.sectors.reduce((sum, s) => sum + (Number(state.progress.stars[s.id]) || 0), 0);
+    const pct = Math.round((completedCount / CONFIG.sectors.length) * 100);
+
+    elements.levelsProgressText.textContent =
+      "CAMPAIGN PROGRESS: " + completedCount + " / " + CONFIG.sectors.length + " SECTORS";
+    elements.levelsStarsText.textContent = totalStars + " / " + CONFIG.sectors.length * 3 + " \u2605";
+    elements.levelsProgressFill.style.width = pct + "%";
+
+    elements.levelsGrid.innerHTML = CONFIG.sectors
+      .map((sector) => {
+        const isUnlocked = sector.id <= state.progress.unlockedMax;
+        const isCompleted = Boolean(state.progress.completed[sector.id]);
+        const earnedStars = Number(state.progress.stars[sector.id]) || 0;
+        const starsHtml = [1, 2, 3]
+          .map((n) => '<span class="' + (n <= earnedStars ? "star-earned" : "") + '">\u2605</span>')
+          .join("");
+        const statusText = !isUnlocked
+          ? "\uD83D\uDD12 LOCKED"
+          : isCompleted
+            ? "\u2713 COMPLETED"
+            : "UNLOCKED";
+
+        return (
+          '<button type="button" class="mission-card' +
+          (isUnlocked ? "" : " is-locked") +
+          '" data-theme="' +
+          sector.theme +
+          '" data-level-id="' +
+          sector.id +
+          '"' +
+          (isUnlocked ? "" : " disabled") +
+          ">" +
+          '<div class="mission-top">' +
+          '<span class="mission-num">' +
+          sector.code +
+          "</span>" +
+          '<span class="mission-diff">' +
+          sector.difficulty +
+          "</span>" +
+          "</div>" +
+          '<h3 class="mission-name">' +
+          sector.name +
+          "</h3>" +
+          '<p class="mission-desc">' +
+          sector.description +
+          "</p>" +
+          '<div class="mission-footer">' +
+          '<span class="mission-status">' +
+          statusText +
+          "</span>" +
+          '<span class="mission-stars" aria-label="' +
+          earnedStars +
+          ' of 3 stars">' +
+          starsHtml +
+          "</span>" +
+          "</div>" +
+          "</button>"
+        );
+      })
+      .join("");
+
+    elements.levelsGrid.querySelectorAll("[data-level-id]:not([disabled])").forEach((card) => {
+      card.addEventListener("click", () => {
+        const id = Number(card.getAttribute("data-level-id"));
+        const chosen = CONFIG.sectors.find((s) => s.id === id) || CONFIG.sectors[0];
+        state.activeSector = chosen;
+        resetSession(state);
+        setLevelsVisibility(elements, state, false);
+        setMenuVisibility(elements, state, false);
+        setGamePhase(state, GAME_PHASE.RUNNING);
+        updateHUD(elements, state);
+      });
+    });
+  }
+
+  function setLevelsVisibility(elements, state, visible) {
+    state.levelsOpen = visible;
+    if (visible) {
+      renderLevelsScreen(elements, state);
+    }
+    elements.levelsScreen.classList.toggle("is-visible", visible);
+    elements.levelsScreen.setAttribute("aria-hidden", String(!visible));
+    if (visible) {
+      elements.btnLevelsBack.focus();
     }
   }
 
@@ -504,7 +662,9 @@
       state.input.pressedKeys.add(key);
 
       if (key === "escape") {
-        if (state.howtoOpen) {
+        if (state.levelsOpen) {
+          setLevelsVisibility(elements, state, false);
+        } else if (state.howtoOpen) {
           setHowtoVisibility(elements, state, false);
         } else if (state.modalOpen) {
           closeModal(elements, state);
@@ -516,7 +676,7 @@
         return;
       }
 
-      if (state.menuOpen || state.introOpen || state.howtoOpen) {
+      if (state.menuOpen || state.introOpen || state.howtoOpen || state.levelsOpen) {
         return;
       }
 
@@ -566,13 +726,7 @@
           setMenuVisibility(elements, state, false);
           setIntroVisibility(elements, state, true);
         } else if (action === "levels") {
-          showLevelSelectModal(elements, state, (sector) => {
-            state.activeSector = sector;
-            resetSession(state);
-            setMenuVisibility(elements, state, false);
-            setGamePhase(state, GAME_PHASE.RUNNING);
-            updateHUD(elements, state);
-          });
+          setLevelsVisibility(elements, state, true);
         } else if (action === "howto") {
           setHowtoVisibility(elements, state, true);
         } else if (action === "settings") {
@@ -597,6 +751,10 @@
 
     elements.btnHowtoBackBottom.addEventListener("click", () => {
       setHowtoVisibility(elements, state, false);
+    });
+
+    elements.btnLevelsBack.addEventListener("click", () => {
+      setLevelsVisibility(elements, state, false);
     });
   }
 
