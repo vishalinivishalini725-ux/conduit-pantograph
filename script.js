@@ -46,6 +46,12 @@
         difficulty: "Beginner",
         theme: "cyan",
         description: "Calibrate the pantograph and pair your first opposite-polarity conduit blocks.",
+        pattern: [
+          { col: 0, row: 1, polarity: "pos" },
+          { col: 1, row: 1, polarity: "neg" },
+          { col: 2, row: 1, polarity: "pos" },
+          { col: 3, row: 1, polarity: "neg" },
+        ],
       },
       {
         id: 2,
@@ -54,6 +60,12 @@
         difficulty: "Standard",
         theme: "blue",
         description: "Route dual plasma bridges across intersecting substation channels.",
+        pattern: [
+          { col: 1, row: 0, polarity: "pos" },
+          { col: 1, row: 1, polarity: "neg" },
+          { col: 1, row: 2, polarity: "pos" },
+          { col: 1, row: 3, polarity: "neg" },
+        ],
       },
       {
         id: 3,
@@ -62,6 +74,13 @@
         difficulty: "Intermediate",
         theme: "violet",
         description: "Navigate tight blueprint corridors while scaling nodes onto the energy wall.",
+        pattern: [
+          { col: 0, row: 0, polarity: "pos" },
+          { col: 1, row: 0, polarity: "neg" },
+          { col: 1, row: 1, polarity: "pos" },
+          { col: 2, row: 1, polarity: "neg" },
+          { col: 2, row: 2, polarity: "pos" },
+        ],
       },
       {
         id: 4,
@@ -70,6 +89,14 @@
         difficulty: "Hard",
         theme: "amber",
         description: "Stabilize high-output conduits before active voltage surges destabilize the grid.",
+        pattern: [
+          { col: 0, row: 0, polarity: "pos" },
+          { col: 3, row: 0, polarity: "neg" },
+          { col: 0, row: 3, polarity: "neg" },
+          { col: 3, row: 3, polarity: "pos" },
+          { col: 1, row: 1, polarity: "neg" },
+          { col: 2, row: 2, polarity: "pos" },
+        ],
       },
       {
         id: 5,
@@ -78,6 +105,14 @@
         difficulty: "Master",
         theme: "magenta",
         description: "Restore the central city core under strict timer pressure and full-scale routing.",
+        pattern: [
+          { col: 0, row: 0, polarity: "pos" },
+          { col: 1, row: 0, polarity: "neg" },
+          { col: 2, row: 0, polarity: "pos" },
+          { col: 2, row: 1, polarity: "neg" },
+          { col: 2, row: 2, polarity: "pos" },
+          { col: 3, row: 2, polarity: "neg" },
+        ],
       },
     ]),
     storageKey: "g1436_conduit_progress_v1",
@@ -109,16 +144,10 @@
       gridCols: 4,
       gridRows: 4,
       cursor: { col: 1, row: 1 },
-      miniNodes: [
-        { col: 0, row: 0, polarity: "pos" },
-        { col: 3, row: 0, polarity: "neg" },
-        { col: 0, row: 3, polarity: "neg" },
-        { col: 3, row: 3, polarity: "pos" },
-      ],
-      wallNodes: [
-        { col: 0, row: 0, polarity: "pos" },
-        { col: 3, row: 0, polarity: "neg" },
-      ],
+      selectedMiniNode: null,
+      feedback: null,
+      miniNodes: CONFIG.sectors[0].pattern.map((n) => ({ ...n })),
+      wallNodes: [],
       showGrid: true,
       particlesEnabled: true,
       muted: false,
@@ -632,11 +661,11 @@
     state.missionTimer = 120;
     state.score = 0;
     state.stability = 100;
-    state.cursor = { col: 1, row: 1 };
-    state.wallNodes = [
-      { col: 0, row: 0, polarity: "pos" },
-      { col: 3, row: 0, polarity: "neg" },
-    ];
+    state.cursor = { col: 0, row: 0 };
+    state.selectedMiniNode = null;
+    state.feedback = null;
+    state.miniNodes = state.activeSector.pattern.map((n) => ({ ...n }));
+    state.wallNodes = [];
     state.fpsAccumulator = 0;
     state.fpsFrames = 0;
     setGamePhase(state, GAME_PHASE.READY);
@@ -655,16 +684,59 @@
     state.cursor.row = Math.max(0, Math.min(state.gridRows - 1, state.cursor.row + dRow));
   }
 
+  function setActionFeedback(state, type, text, col, row) {
+    state.feedback = {
+      type,
+      text,
+      col,
+      row,
+      timer: 1.1,
+    };
+  }
+
+  function selectMiniatureBlock(state, col, row) {
+    const miniMatch = state.miniNodes.find((n) => n.col === col && n.row === row);
+    if (!miniMatch) {
+      setActionFeedback(state, "error", "NO BLUEPRINT BLOCK", col, row);
+      return;
+    }
+    const alreadyPlaced = state.wallNodes.some((n) => n.col === col && n.row === row);
+    if (alreadyPlaced) {
+      setActionFeedback(state, "error", "ALREADY SYNCHRONIZED", col, row);
+      return;
+    }
+    state.selectedMiniNode = { ...miniMatch };
+    setActionFeedback(state, "info", "PANTOGRAPH LOCKED", col, row);
+  }
+
+  function placeOnLargeWall(state, col, row) {
+    if (!state.selectedMiniNode) {
+      setActionFeedback(state, "error", "SELECT MINI BLOCK FIRST", col, row);
+      return;
+    }
+
+    const targetMatches =
+      state.selectedMiniNode.col === col && state.selectedMiniNode.row === row;
+    const alreadyPlaced = state.wallNodes.some((n) => n.col === col && n.row === row);
+
+    if (!targetMatches || alreadyPlaced) {
+      state.stability = Math.max(0, state.stability - 8);
+      setActionFeedback(state, "error", "ALIGNMENT MISMATCH", col, row);
+      return;
+    }
+
+    state.wallNodes.push({ ...state.selectedMiniNode });
+    state.score += 250;
+    state.selectedMiniNode = null;
+    setActionFeedback(state, "success", "CONDUIT LOCKED +250", col, row);
+  }
+
   function placeNodeAtCursor(state) {
     const { col, row } = state.cursor;
-    const existing = state.wallNodes.find((n) => n.col === col && n.row === row);
-    if (existing) {
-      existing.polarity = existing.polarity === "pos" ? "neg" : "pos";
+    if (!state.selectedMiniNode) {
+      selectMiniatureBlock(state, col, row);
     } else {
-      const miniMatch = state.miniNodes.find((n) => n.col === col && n.row === row);
-      const polarity = miniMatch ? miniMatch.polarity : (col + row) % 2 === 0 ? "pos" : "neg";
-      state.wallNodes.push({ col, row, polarity });
-      state.score += 150;
+      placeOnLargeWall(state, col, row);
     }
   }
 
@@ -687,16 +759,16 @@
       state.input.pointerInside = true;
       updatePointer(event);
       const mini = getMiniPanelRect();
-      if (
-        state.input.pointerX >= mini.x &&
-        state.input.pointerX <= mini.x + mini.w &&
-        state.input.pointerY >= mini.y &&
-        state.input.pointerY <= mini.y + mini.h
-      ) {
-        const cellW = mini.w / state.gridCols;
-        const cellH = mini.h / state.gridRows;
-        state.cursor.col = Math.min(state.gridCols - 1, Math.floor((state.input.pointerX - mini.x) / cellW));
-        state.cursor.row = Math.min(state.gridRows - 1, Math.floor((state.input.pointerY - mini.y) / cellH));
+      const wall = getWallPanelRect();
+      const px = state.input.pointerX;
+      const py = state.input.pointerY;
+
+      if (px >= mini.x && px <= mini.x + mini.w && py >= mini.y && py <= mini.y + mini.h) {
+        state.cursor.col = Math.min(state.gridCols - 1, Math.floor((px - mini.x) / (mini.w / state.gridCols)));
+        state.cursor.row = Math.min(state.gridRows - 1, Math.floor((py - mini.y) / (mini.h / state.gridRows)));
+      } else if (px >= wall.x && px <= wall.x + wall.w && py >= wall.y && py <= wall.y + wall.h) {
+        state.cursor.col = Math.min(state.gridCols - 1, Math.floor((px - wall.x) / (wall.w / state.gridCols)));
+        state.cursor.row = Math.min(state.gridRows - 1, Math.floor((py - wall.y) / (wall.h / state.gridRows)));
       }
     });
 
@@ -709,7 +781,16 @@
         if (state.phase !== GAME_PHASE.RUNNING) {
           setGamePhase(state, GAME_PHASE.RUNNING);
         }
-        placeNodeAtCursor(state);
+        const mini = getMiniPanelRect();
+        const wall = getWallPanelRect();
+        const px = state.input.pointerX;
+        const py = state.input.pointerY;
+
+        if (px >= mini.x && px <= mini.x + mini.w && py >= mini.y && py <= mini.y + mini.h) {
+          selectMiniatureBlock(state, state.cursor.col, state.cursor.row);
+        } else if (px >= wall.x && px <= wall.x + wall.w && py >= wall.y && py <= wall.y + wall.h) {
+          placeOnLargeWall(state, state.cursor.col, state.cursor.row);
+        }
       }
     });
 
@@ -909,7 +990,12 @@
     if (!state.menuOpen && !state.introOpen && !state.howtoOpen && !state.levelsOpen && state.phase === GAME_PHASE.RUNNING) {
       state.elapsedSeconds += dt;
       state.missionTimer = Math.max(0, state.missionTimer - dt);
-      state.stability = 94 + Math.sin(state.elapsedSeconds * 1.8) * 6;
+      if (state.feedback) {
+        state.feedback.timer -= dt;
+        if (state.feedback.timer <= 0) {
+          state.feedback = null;
+        }
+      }
     }
   }
 
@@ -1092,22 +1178,25 @@
     for (let i = 0; i < nodes.length; i += 1) {
       for (let j = i + 1; j < nodes.length; j += 1) {
         if (nodes[i].polarity === nodes[j].polarity) continue;
+        const sameRow = nodes[i].row === nodes[j].row;
+        const sameCol = nodes[i].col === nodes[j].col;
+        if (!sameRow && !sameCol) continue;
+
         const a = getCellCenter(wallRect, state.gridCols, state.gridRows, nodes[i].col, nodes[i].row);
         const b = getCellCenter(wallRect, state.gridCols, state.gridRows, nodes[j].col, nodes[j].row);
 
-        ctx.strokeStyle = "rgba(0, 240, 255, " + (0.45 + pulse * 0.4) + ")";
+        ctx.strokeStyle = "rgba(0, 240, 255, " + (0.55 + pulse * 0.4) + ")";
         ctx.shadowColor = "#00f0ff";
-        ctx.shadowBlur = 12;
-        ctx.lineWidth = 3;
+        ctx.shadowBlur = 14;
+        ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
         ctx.stroke();
 
-        // Glowing midpoint connection node
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
-        ctx.arc((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 4 + pulse * 2, 0, Math.PI * 2);
+        ctx.arc((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 4.5 + pulse * 2, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -1117,19 +1206,36 @@
   function drawPantographMachine(ctx, state) {
     const mini = getMiniPanelRect();
     const wall = getWallPanelRect();
-    const src = getCellCenter(mini, state.gridCols, state.gridRows, state.cursor.col, state.cursor.row);
-    const dst = getCellCenter(wall, state.gridCols, state.gridRows, state.cursor.col, state.cursor.row);
+    const activeCol = state.selectedMiniNode ? state.selectedMiniNode.col : state.cursor.col;
+    const activeRow = state.selectedMiniNode ? state.selectedMiniNode.row : state.cursor.row;
+    const src = getCellCenter(mini, state.gridCols, state.gridRows, activeCol, activeRow);
+    const dst = getCellCenter(wall, state.gridCols, state.gridRows, activeCol, activeRow);
 
     const anchorX = 485;
     const anchorY = 120;
     const elbowX = (src.x + dst.x) * 0.5;
     const elbowY = Math.min(src.y, dst.y) - 55;
+    const isLocked = Boolean(state.selectedMiniNode);
 
     ctx.save();
+    // Glowing projection beam when miniature block is locked
+    if (isLocked) {
+      ctx.strokeStyle = "rgba(181, 101, 255, 0.75)";
+      ctx.shadowColor = "#b565ff";
+      ctx.shadowBlur = 16;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(src.x, src.y);
+      ctx.lineTo(dst.x, dst.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     // Articulated pantograph arms
-    ctx.strokeStyle = "rgba(0, 240, 255, 0.75)";
+    ctx.strokeStyle = isLocked ? "#00f0ff" : "rgba(0, 240, 255, 0.65)";
     ctx.shadowColor = "#00f0ff";
-    ctx.shadowBlur = 10;
+    ctx.shadowBlur = isLocked ? 14 : 8;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(anchorX, anchorY);
@@ -1139,7 +1245,21 @@
     ctx.lineTo(dst.x, dst.y);
     ctx.stroke();
 
-    // Mechanical joints
+    // Scale ratio badge
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "rgba(8, 17, 34, 0.85)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(anchorX - 52, anchorY - 34, 104, 22, 4);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#00f0ff";
+    ctx.font = "700 10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("SCALE 1 : 2.0", anchorX, anchorY - 23);
+
     const joints = [
       [anchorX, anchorY],
       [elbowX, elbowY],
@@ -1155,6 +1275,42 @@
       ctx.fill();
       ctx.stroke();
     }
+    ctx.restore();
+  }
+
+  function drawActionFeedback(ctx, state) {
+    if (!state.feedback) return;
+    const fb = state.feedback;
+    const alpha = Math.min(1, fb.timer * 1.4);
+    const color =
+      fb.type === "success"
+        ? "#00f0ff"
+        : fb.type === "error"
+          ? "#ff4d6d"
+          : "#b565ff";
+
+    const wall = getWallPanelRect();
+    const cell = getCellCenter(wall, state.gridCols, state.gridRows, fb.col, fb.row);
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(cell.x - cell.cw * 0.42, cell.y - cell.ch * 0.42, cell.cw * 0.84, cell.ch * 0.84, 8);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(5, 10, 20, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(CONFIG.logicalWidth * 0.5 - 150, 24, 300, 32, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = color;
+    ctx.font = "700 12px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(fb.text, CONFIG.logicalWidth * 0.5, 40);
     ctx.restore();
   }
 
@@ -1408,6 +1564,7 @@
     drawMiniatureBlueprintPanel(ctx, state);
     drawLargeBlueprintWall(ctx, state);
     drawPantographMachine(ctx, state);
+    drawActionFeedback(ctx, state);
     drawPointerReticle(ctx, state.input);
   }
 
