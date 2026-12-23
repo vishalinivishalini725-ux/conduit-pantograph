@@ -146,6 +146,7 @@
       cursor: { col: 1, row: 1 },
       selectedMiniNode: null,
       feedback: null,
+      connectionBursts: [],
       miniNodes: CONFIG.sectors[0].pattern.map((n) => ({ ...n })),
       wallNodes: [],
       showGrid: true,
@@ -664,6 +665,7 @@
     state.cursor = { col: 0, row: 0 };
     state.selectedMiniNode = null;
     state.feedback = null;
+    state.connectionBursts = [];
     state.miniNodes = state.activeSector.pattern.map((n) => ({ ...n }));
     state.wallNodes = [];
     state.fpsAccumulator = 0;
@@ -709,6 +711,59 @@
     setActionFeedback(state, "info", "PANTOGRAPH LOCKED", col, row);
   }
 
+  function arePolaritiesCompatible(polarityA, polarityB) {
+    return Boolean(polarityA && polarityB && polarityA !== polarityB);
+  }
+
+  function spawnConnectionBurst(state, colA, rowA, colB, rowB) {
+    state.connectionBursts.push({
+      colA,
+      rowA,
+      colB,
+      rowB,
+      age: 0,
+      duration: 0.65,
+    });
+  }
+
+  function evaluateWallConnections(state, placedNode) {
+    let validLinks = 0;
+    let invalidLinks = 0;
+
+    for (let i = 0; i < state.wallNodes.length; i += 1) {
+      const other = state.wallNodes[i];
+      if (other.col === placedNode.col && other.row === placedNode.row) continue;
+
+      const sameRow = other.row === placedNode.row;
+      const sameCol = other.col === placedNode.col;
+      if (!sameRow && !sameCol) continue;
+
+      if (arePolaritiesCompatible(placedNode.polarity, other.polarity)) {
+        validLinks += 1;
+        spawnConnectionBurst(state, placedNode.col, placedNode.row, other.col, other.row);
+      } else {
+        invalidLinks += 1;
+      }
+    }
+
+    if (validLinks > 0) {
+      state.stability = Math.min(100, state.stability + validLinks * 6);
+      state.score += validLinks * 100;
+      setActionFeedback(
+        state,
+        "success",
+        "BRIDGE ACTIVE +" + (250 + validLinks * 100),
+        placedNode.col,
+        placedNode.row
+      );
+    } else if (invalidLinks > 0) {
+      state.stability = Math.max(0, state.stability - 5);
+      setActionFeedback(state, "error", "SAME POLARITY WARNING", placedNode.col, placedNode.row);
+    } else {
+      setActionFeedback(state, "success", "CONDUIT LOCKED +250", placedNode.col, placedNode.row);
+    }
+  }
+
   function placeOnLargeWall(state, col, row) {
     if (!state.selectedMiniNode) {
       setActionFeedback(state, "error", "SELECT MINI BLOCK FIRST", col, row);
@@ -725,10 +780,11 @@
       return;
     }
 
-    state.wallNodes.push({ ...state.selectedMiniNode });
+    const placedNode = { ...state.selectedMiniNode };
+    state.wallNodes.push(placedNode);
     state.score += 250;
     state.selectedMiniNode = null;
-    setActionFeedback(state, "success", "CONDUIT LOCKED +250", col, row);
+    evaluateWallConnections(state, placedNode);
   }
 
   function placeNodeAtCursor(state) {
@@ -996,6 +1052,12 @@
           state.feedback = null;
         }
       }
+      for (let i = state.connectionBursts.length - 1; i >= 0; i -= 1) {
+        state.connectionBursts[i].age += dt;
+        if (state.connectionBursts[i].age >= state.connectionBursts[i].duration) {
+          state.connectionBursts.splice(i, 1);
+        }
+      }
     }
   }
 
@@ -1079,15 +1141,15 @@
     ctx.restore();
   }
 
-  function drawPolarityNode(ctx, cx, cy, radius, polarity, pulse) {
+  function drawPolarityNode(ctx, cx, cy, radius, polarity, pulse, elapsed) {
     const isPos = polarity === "pos";
     const color = isPos ? "#2d7dff" : "#ff8c28";
-    const glow = isPos ? "rgba(45, 125, 255, 0.65)" : "rgba(255, 140, 40, 0.65)";
+    const glow = isPos ? "rgba(45, 125, 255, 0.72)" : "rgba(255, 140, 40, 0.72)";
 
     ctx.save();
     ctx.shadowColor = glow;
     ctx.shadowBlur = 14 + pulse * 6;
-    ctx.fillStyle = isPos ? "rgba(45, 125, 255, 0.32)" : "rgba(255, 140, 40, 0.32)";
+    ctx.fillStyle = isPos ? "rgba(45, 125, 255, 0.34)" : "rgba(255, 140, 40, 0.34)";
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
 
@@ -1095,6 +1157,19 @@
     ctx.roundRect(cx - radius, cy - radius, radius * 2, radius * 2, 6);
     ctx.fill();
     ctx.stroke();
+
+    // Animated orbiting energy particles
+    const orbitR = radius + 6;
+    const baseAngle = (elapsed || 0) * (isPos ? 2.4 : -2.4);
+    ctx.fillStyle = isPos ? "#70b5ff" : "#ffb566";
+    for (let i = 0; i < 3; i += 1) {
+      const a = baseAngle + (i * Math.PI * 2) / 3;
+      const px = cx + Math.cos(a) * orbitR;
+      const py = cy + Math.sin(a) * orbitR;
+      ctx.beginPath();
+      ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.shadowBlur = 0;
     ctx.fillStyle = "#ffffff";
@@ -1132,7 +1207,7 @@
     for (let i = 0; i < state.miniNodes.length; i += 1) {
       const node = state.miniNodes[i];
       const center = getCellCenter(rect, state.gridCols, state.gridRows, node.col, node.row);
-      drawPolarityNode(ctx, center.x, center.y, 18, node.polarity, pulse);
+      drawPolarityNode(ctx, center.x, center.y, 18, node.polarity, pulse, state.elapsedSeconds);
     }
   }
 
@@ -1162,12 +1237,34 @@
 
     // Draw plasma energy lines between opposite-polarity wall nodes
     drawPlasmaConnections(ctx, rect, state, pulse);
+    drawConnectionBursts(ctx, rect, state);
 
     for (let i = 0; i < state.wallNodes.length; i += 1) {
       const node = state.wallNodes[i];
       const center = getCellCenter(rect, state.gridCols, state.gridRows, node.col, node.row);
-      drawPolarityNode(ctx, center.x, center.y, 28, node.polarity, pulse);
+      drawPolarityNode(ctx, center.x, center.y, 28, node.polarity, pulse, state.elapsedSeconds);
     }
+  }
+
+  function drawConnectionBursts(ctx, wallRect, state) {
+    if (!state.connectionBursts.length) return;
+    ctx.save();
+    for (let i = 0; i < state.connectionBursts.length; i += 1) {
+      const b = state.connectionBursts[i];
+      const t = b.age / b.duration;
+      const a = getCellCenter(wallRect, state.gridCols, state.gridRows, b.colA, b.rowA);
+      const c = getCellCenter(wallRect, state.gridCols, state.gridRows, b.colB, b.rowB);
+      const mx = (a.x + c.x) * 0.5;
+      const my = (a.y + c.y) * 0.5;
+
+      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(mx, my, 10 + t * 44, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawPlasmaConnections(ctx, wallRect, state, pulse) {
