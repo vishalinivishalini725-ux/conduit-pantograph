@@ -103,6 +103,22 @@
       progress: loadProgress(),
       activeSector: CONFIG.sectors[0],
       elapsedSeconds: 0,
+      missionTimer: 120,
+      score: 0,
+      stability: 100,
+      gridCols: 4,
+      gridRows: 4,
+      cursor: { col: 1, row: 1 },
+      miniNodes: [
+        { col: 0, row: 0, polarity: "pos" },
+        { col: 3, row: 0, polarity: "neg" },
+        { col: 0, row: 3, polarity: "neg" },
+        { col: 3, row: 3, polarity: "pos" },
+      ],
+      wallNodes: [
+        { col: 0, row: 0, polarity: "pos" },
+        { col: 3, row: 0, polarity: "neg" },
+      ],
       showGrid: true,
       particlesEnabled: true,
       muted: false,
@@ -184,6 +200,10 @@
       canvasFrame: document.getElementById("canvas-frame"),
       canvas: document.getElementById("game-canvas"),
       hudSector: document.getElementById("hud-sector"),
+      hudLevel: document.getElementById("hud-level"),
+      hudScore: document.getElementById("hud-score"),
+      hudTimer: document.getElementById("hud-timer"),
+      hudStability: document.getElementById("hud-stability"),
       hudPhase: document.getElementById("hud-phase"),
       hudFps: document.getElementById("hud-fps"),
       hudPointer: document.getElementById("hud-pointer"),
@@ -609,6 +629,14 @@
 
   function resetSession(state) {
     state.elapsedSeconds = 0;
+    state.missionTimer = 120;
+    state.score = 0;
+    state.stability = 100;
+    state.cursor = { col: 1, row: 1 };
+    state.wallNodes = [
+      { col: 0, row: 0, polarity: "pos" },
+      { col: 3, row: 0, polarity: "neg" },
+    ];
     state.fpsAccumulator = 0;
     state.fpsFrames = 0;
     setGamePhase(state, GAME_PHASE.READY);
@@ -620,6 +648,24 @@
 
   function toggleGrid(state) {
     state.showGrid = !state.showGrid;
+  }
+
+  function moveCursor(state, dCol, dRow) {
+    state.cursor.col = Math.max(0, Math.min(state.gridCols - 1, state.cursor.col + dCol));
+    state.cursor.row = Math.max(0, Math.min(state.gridRows - 1, state.cursor.row + dRow));
+  }
+
+  function placeNodeAtCursor(state) {
+    const { col, row } = state.cursor;
+    const existing = state.wallNodes.find((n) => n.col === col && n.row === row);
+    if (existing) {
+      existing.polarity = existing.polarity === "pos" ? "neg" : "pos";
+    } else {
+      const miniMatch = state.miniNodes.find((n) => n.col === col && n.row === row);
+      const polarity = miniMatch ? miniMatch.polarity : (col + row) % 2 === 0 ? "pos" : "neg";
+      state.wallNodes.push({ col, row, polarity });
+      state.score += 150;
+    }
   }
 
   /* =========================================================================
@@ -640,6 +686,18 @@
     canvas.addEventListener("pointermove", (event) => {
       state.input.pointerInside = true;
       updatePointer(event);
+      const mini = getMiniPanelRect();
+      if (
+        state.input.pointerX >= mini.x &&
+        state.input.pointerX <= mini.x + mini.w &&
+        state.input.pointerY >= mini.y &&
+        state.input.pointerY <= mini.y + mini.h
+      ) {
+        const cellW = mini.w / state.gridCols;
+        const cellH = mini.h / state.gridRows;
+        state.cursor.col = Math.min(state.gridCols - 1, Math.floor((state.input.pointerX - mini.x) / cellW));
+        state.cursor.row = Math.min(state.gridRows - 1, Math.floor((state.input.pointerY - mini.y) / cellH));
+      }
     });
 
     canvas.addEventListener("pointerdown", (event) => {
@@ -647,6 +705,12 @@
       state.input.pointerDown = true;
       state.input.pointerInside = true;
       updatePointer(event);
+      if (!state.menuOpen && !state.introOpen && !state.howtoOpen && !state.levelsOpen) {
+        if (state.phase !== GAME_PHASE.RUNNING) {
+          setGamePhase(state, GAME_PHASE.RUNNING);
+        }
+        placeNodeAtCursor(state);
+      }
     });
 
     window.addEventListener("pointerup", () => {
@@ -685,7 +749,23 @@
           return;
         }
         event.preventDefault();
-        dispatch("toggleRun");
+        if (state.phase === GAME_PHASE.RUNNING) {
+          placeNodeAtCursor(state);
+        } else {
+          dispatch("toggleRun");
+        }
+      } else if (key === "arrowup" || key === "w") {
+        event.preventDefault();
+        moveCursor(state, 0, -1);
+      } else if (key === "arrowdown" || key === "s") {
+        event.preventDefault();
+        moveCursor(state, 0, 1);
+      } else if (key === "arrowleft" || key === "a") {
+        event.preventDefault();
+        moveCursor(state, -1, 0);
+      } else if (key === "arrowright" || key === "d") {
+        event.preventDefault();
+        moveCursor(state, 1, 0);
       } else if (key === "r") {
         dispatch("reset");
       } else if (key === "m") {
@@ -772,12 +852,21 @@
       : "Pointer: --, --";
     const toggleLabel = state.phase === GAME_PHASE.RUNNING ? "Pause" : "Start";
     const sectorText = state.activeSector.code + " · " + state.activeSector.name;
+    const levelText = String(state.activeSector.id).padStart(2, "0");
+    const scoreText = String(state.score).padStart(4, "0");
+    const mins = Math.floor(state.missionTimer / 60);
+    const secs = Math.floor(state.missionTimer % 60);
+    const timerText = String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+    const stabilityText = Math.round(state.stability) + "%";
 
     const signature = [
       phaseLabel,
       fpsText,
       pointerText,
       sectorText,
+      scoreText,
+      timerText,
+      stabilityText,
       state.muted ? "1" : "0",
       state.showGrid ? "1" : "0",
     ].join("|");
@@ -788,6 +877,10 @@
     state.lastHudSignature = signature;
 
     elements.hudSector.textContent = sectorText;
+    elements.hudLevel.textContent = levelText;
+    elements.hudScore.textContent = scoreText;
+    elements.hudTimer.textContent = timerText;
+    elements.hudStability.textContent = stabilityText;
     elements.hudPhase.textContent = phaseLabel;
     elements.hudFps.textContent = fpsText;
     elements.hudPointer.textContent = pointerText;
@@ -813,9 +906,256 @@
   }
 
   function updateSimulation(state, dt) {
-    if (!state.menuOpen && state.phase === GAME_PHASE.RUNNING) {
+    if (!state.menuOpen && !state.introOpen && !state.howtoOpen && !state.levelsOpen && state.phase === GAME_PHASE.RUNNING) {
       state.elapsedSeconds += dt;
+      state.missionTimer = Math.max(0, state.missionTimer - dt);
+      state.stability = 94 + Math.sin(state.elapsedSeconds * 1.8) * 6;
     }
+  }
+
+  function getMiniPanelRect() {
+    return { x: 84, y: 170, w: 300, h: 300 };
+  }
+
+  function getWallPanelRect() {
+    return { x: 590, y: 110, w: 600, h: 500 };
+  }
+
+  function getCellCenter(rect, cols, rows, col, row) {
+    const cw = rect.w / cols;
+    const ch = rect.h / rows;
+    return {
+      x: rect.x + cw * (col + 0.5),
+      y: rect.y + ch * (row + 0.5),
+      cw,
+      ch,
+    };
+  }
+
+  function drawSubstationBackground(ctx, state) {
+    const w = CONFIG.logicalWidth;
+    const h = CONFIG.logicalHeight;
+
+    // Deep substation trench gradient
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, "#050b18");
+    bg.addColorStop(0.55, "#09162d");
+    bg.addColorStop(1, "#040812");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Animated environmental lighting sweep
+    const sweepX = ((state.elapsedSeconds * 90) % (w + 400)) - 200;
+    const sweep = ctx.createLinearGradient(sweepX - 180, 0, sweepX + 180, 0);
+    sweep.addColorStop(0, "rgba(0, 240, 255, 0)");
+    sweep.addColorStop(0.5, "rgba(0, 240, 255, 0.055)");
+    sweep.addColorStop(1, "rgba(0, 240, 255, 0)");
+    ctx.fillStyle = sweep;
+    ctx.fillRect(0, 0, w, h);
+
+    // Relay trench perspective floor & ceiling structural ribs
+    ctx.save();
+    ctx.strokeStyle = "rgba(45, 125, 255, 0.14)";
+    ctx.lineWidth = 1.5;
+    for (let x = 80; x < w; x += 160) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x - 40, 72);
+      ctx.moveTo(x, h);
+      ctx.lineTo(x - 40, h - 56);
+      ctx.stroke();
+    }
+
+    // Trench floor horizon line
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.22)";
+    ctx.beginPath();
+    ctx.moveTo(0, h - 56);
+    ctx.lineTo(w, h - 56);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPanelFrame(ctx, rect, title, accentColor) {
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 17, 34, 0.84)";
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(rect.x - 16, rect.y - 38, rect.w + 32, rect.h + 54, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = accentColor;
+    ctx.font = "700 12px ui-monospace, 'SFMono-Regular', Menlo, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(title, rect.x, rect.y - 19);
+    ctx.restore();
+  }
+
+  function drawPolarityNode(ctx, cx, cy, radius, polarity, pulse) {
+    const isPos = polarity === "pos";
+    const color = isPos ? "#2d7dff" : "#ff8c28";
+    const glow = isPos ? "rgba(45, 125, 255, 0.65)" : "rgba(255, 140, 40, 0.65)";
+
+    ctx.save();
+    ctx.shadowColor = glow;
+    ctx.shadowBlur = 14 + pulse * 6;
+    ctx.fillStyle = isPos ? "rgba(45, 125, 255, 0.32)" : "rgba(255, 140, 40, 0.32)";
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.roundRect(cx - radius, cy - radius, radius * 2, radius * 2, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 " + Math.round(radius * 1.15) + "px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(isPos ? "+" : "-", cx, cy + 1);
+    ctx.restore();
+  }
+
+  function drawMiniatureBlueprintPanel(ctx, state) {
+    const rect = getMiniPanelRect();
+    drawPanelFrame(ctx, rect, "MINIATURE BLUEPRINT", "#00f0ff");
+
+    const cw = rect.w / state.gridCols;
+    const ch = rect.h / state.gridRows;
+    const pulse = Math.sin(state.elapsedSeconds * 3) * 0.5 + 0.5;
+
+    ctx.save();
+    for (let r = 0; r < state.gridRows; r += 1) {
+      for (let c = 0; c < state.gridCols; c += 1) {
+        const x = rect.x + c * cw;
+        const y = rect.y + r * ch;
+        const isSelected = state.cursor.col === c && state.cursor.row === r;
+
+        ctx.strokeStyle = isSelected ? "#00f0ff" : "rgba(0, 240, 255, 0.2)";
+        ctx.lineWidth = isSelected ? 2 : 1;
+        ctx.fillStyle = isSelected ? "rgba(0, 240, 255, 0.14)" : "rgba(12, 26, 52, 0.55)";
+        ctx.fillRect(x + 3, y + 3, cw - 6, ch - 6);
+        ctx.strokeRect(x + 3, y + 3, cw - 6, ch - 6);
+      }
+    }
+    ctx.restore();
+
+    for (let i = 0; i < state.miniNodes.length; i += 1) {
+      const node = state.miniNodes[i];
+      const center = getCellCenter(rect, state.gridCols, state.gridRows, node.col, node.row);
+      drawPolarityNode(ctx, center.x, center.y, 18, node.polarity, pulse);
+    }
+  }
+
+  function drawLargeBlueprintWall(ctx, state) {
+    const rect = getWallPanelRect();
+    drawPanelFrame(ctx, rect, "LARGE ENERGY WALL // " + state.activeSector.code, "#b565ff");
+
+    const cw = rect.w / state.gridCols;
+    const ch = rect.h / state.gridRows;
+    const pulse = Math.sin(state.elapsedSeconds * 3) * 0.5 + 0.5;
+
+    ctx.save();
+    for (let r = 0; r < state.gridRows; r += 1) {
+      for (let c = 0; c < state.gridCols; c += 1) {
+        const x = rect.x + c * cw;
+        const y = rect.y + r * ch;
+        const isTarget = state.cursor.col === c && state.cursor.row === r;
+
+        ctx.strokeStyle = isTarget ? "#b565ff" : "rgba(181, 101, 255, 0.22)";
+        ctx.lineWidth = isTarget ? 2.5 : 1;
+        ctx.fillStyle = isTarget ? "rgba(181, 101, 255, 0.14)" : "rgba(10, 20, 42, 0.6)";
+        ctx.fillRect(x + 5, y + 5, cw - 10, ch - 10);
+        ctx.strokeRect(x + 5, y + 5, cw - 10, ch - 10);
+      }
+    }
+    ctx.restore();
+
+    // Draw plasma energy lines between opposite-polarity wall nodes
+    drawPlasmaConnections(ctx, rect, state, pulse);
+
+    for (let i = 0; i < state.wallNodes.length; i += 1) {
+      const node = state.wallNodes[i];
+      const center = getCellCenter(rect, state.gridCols, state.gridRows, node.col, node.row);
+      drawPolarityNode(ctx, center.x, center.y, 28, node.polarity, pulse);
+    }
+  }
+
+  function drawPlasmaConnections(ctx, wallRect, state, pulse) {
+    const nodes = state.wallNodes;
+    if (nodes.length < 2) return;
+
+    ctx.save();
+    for (let i = 0; i < nodes.length; i += 1) {
+      for (let j = i + 1; j < nodes.length; j += 1) {
+        if (nodes[i].polarity === nodes[j].polarity) continue;
+        const a = getCellCenter(wallRect, state.gridCols, state.gridRows, nodes[i].col, nodes[i].row);
+        const b = getCellCenter(wallRect, state.gridCols, state.gridRows, nodes[j].col, nodes[j].row);
+
+        ctx.strokeStyle = "rgba(0, 240, 255, " + (0.45 + pulse * 0.4) + ")";
+        ctx.shadowColor = "#00f0ff";
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+
+        // Glowing midpoint connection node
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 4 + pulse * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawPantographMachine(ctx, state) {
+    const mini = getMiniPanelRect();
+    const wall = getWallPanelRect();
+    const src = getCellCenter(mini, state.gridCols, state.gridRows, state.cursor.col, state.cursor.row);
+    const dst = getCellCenter(wall, state.gridCols, state.gridRows, state.cursor.col, state.cursor.row);
+
+    const anchorX = 485;
+    const anchorY = 120;
+    const elbowX = (src.x + dst.x) * 0.5;
+    const elbowY = Math.min(src.y, dst.y) - 55;
+
+    ctx.save();
+    // Articulated pantograph arms
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.75)";
+    ctx.shadowColor = "#00f0ff";
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(anchorX, anchorY);
+    ctx.lineTo(elbowX, elbowY);
+    ctx.lineTo(src.x, src.y);
+    ctx.moveTo(elbowX, elbowY);
+    ctx.lineTo(dst.x, dst.y);
+    ctx.stroke();
+
+    // Mechanical joints
+    const joints = [
+      [anchorX, anchorY],
+      [elbowX, elbowY],
+      [src.x, src.y],
+      [dst.x, dst.y],
+    ];
+    for (let i = 0; i < joints.length; i += 1) {
+      ctx.fillStyle = "#081122";
+      ctx.strokeStyle = i === 3 ? "#b565ff" : "#00f0ff";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(joints[i][0], joints[i][1], 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function drawBackground(ctx) {
@@ -1058,16 +1398,16 @@
   }
 
   function renderFrame(ctx, state) {
-    drawBackground(ctx);
+    drawSubstationBackground(ctx, state);
 
     if (state.showGrid) {
       drawDraftingGrid(ctx);
     }
 
     drawCornerMarks(ctx);
-    drawFoundationEmblem(ctx, state);
-    drawCenterCopy(ctx, state);
-    drawDiagnosticsBadge(ctx, state);
+    drawMiniatureBlueprintPanel(ctx, state);
+    drawLargeBlueprintWall(ctx, state);
+    drawPantographMachine(ctx, state);
     drawPointerReticle(ctx, state.input);
   }
 
