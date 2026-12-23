@@ -1214,3 +1214,307 @@ kbd {
     transform: translateY(0);
   }
 }
+
+/* =========================================================================
+ * Illustrated How To Play Screen
+ * ========================================================================= */
+.howto-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(4, 8, 18, 0.88);
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(1.02);
+  transition: opacity 260ms ease, transform 260ms ease, visibility 260ms ease;
+}
+
+.howto-screen.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+.howto-panel {
+  width: min(94vw, 920px);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 1.5rem 1.75rem;
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(0, 240, 255, 0.4);
+  background: linear-gradient(160deg, rgba(12, 24, 46, 0.96), rgba(6, 12, 24, 0.98));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 0 32px rgba(45, 125, 255, 0.2);
+}
+
+.howto-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  margin-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.howto-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+  letter-spacing: 0.08em;
+  color: #ffffff;
+}
+
+.howto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.howto-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(9, 18, 36, 0.8);
+}
+
+.howto-demo {
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(45, 125, 255, 0.25);
+  background: radial-gradient(circle at 50% 50%, rgba(45, 125, 255, 0.12), rgba(5, 10, 20, 0.9));
+  overflow: hidden;
+}
+
+/* Demo 1: Polarity Blocks & Energy Bridge */
+.demo-polarity {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.demo-block {
+  width: 38px;
+  height: 38px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.block-pos {
+  background: rgba(45, 125, 255, 0.35);
+  border: 2px solid #2d7dff;
+  box-shadow: 0 0 14px rgba(45, 125, 255, 0.65);
+}
+
+.block-neg {
+  background: rgba(255, 140, 40, 0.35);
+  border: 2px solid #ff8c28;
+  box-shadow: 0 0 14px rgba(255, 140, 40, 0.65);
+}
+
+.demo-bridge {
+  width: 72px;
+  height: 4px;
+  background: linear-gradient(90deg, #2d7dff, #00f0ff, #ff8c28);
+  box-shadow: 0 0 12px rgba(0, 240, 255, 0.8);
+  transform-origin: left center;
+  animation: bridgePulse 2s ease-in-out infinite;
+}
+
+@keyframes bridgePulse {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scaleX(0.35);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+/* Demo 2: Pantograph Scaling */
+.demo-pantograph {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.mini-grid,
+.wall-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 240, 255, 0.45);
+  background: rgba(0, 240, 255, 0.08);
+}
+
+.mini-grid span {
+  width: 8px;
+  height: 8px;
+  background: var(--neon-cyan);
+  border-radius: 1px;
+}
+
+.wall-grid span {
+  width: 16px;
+  height: 16px;
+  background: var(--neon-violet);
+  border-radius: 2px;
+  animation: wallScale 2.4s ease-in-out infinite alternate;
+}
+
+.panto-arm {
+  width: 34px;
+  height: 2px;
+  background: var(--neon-cyan);
+  box-shadow: 0 0 8px var(--neon-cyan);
+  position: relative;
+}
+
+@keyframes wallScale {
+  from {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+/* Demo 3: Hazard & Timer */
+.demo-hazard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 72%;
+}
+
+.surge-bolt {
+  font-size: 1.6rem;
+  color: #ff4d6d;
+  text-shadow: 0 0 14px rgba(255, 77, 109, 0.85);
+  animation: surgeFlash 1.1s ease-in-out infinite alternate;
+}
+
+@keyframes surgeFlash {
+  from {
+    transform: scale(0.9);
+    opacity: 0.55;
+  }
+  to {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+.demo-timer-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.demo-timer-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--neon-cyan), var(--neon-violet));
+  transform-origin: left center;
+  animation: timerDrain 3.2s linear infinite;
+}
+
+@keyframes timerDrain {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.15);
+  }
+}
+
+.howto-card-title {
+  margin: 0 0 0.45rem;
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  letter-spacing: 0.04em;
+  color: #ffffff;
+}
+
+.howto-card-text {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.tag-pos {
+  color: #5ca2ff;
+  font-weight: 700;
+}
+
+.tag-neg {
+  color: #ffa24c;
+  font-weight: 700;
+}
+
+.howto-controls {
+  padding: 0.95rem 1.1rem;
+  margin-bottom: 1.25rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(8, 17, 34, 0.78);
+}
+
+.howto-controls-title {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  color: var(--neon-cyan);
+}
+
+.controls-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 0.55rem 1rem;
+}
+
+.control-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.howto-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.howto-back-btn {
+  max-width: 260px;
+}

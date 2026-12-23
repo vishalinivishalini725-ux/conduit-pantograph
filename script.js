@@ -60,6 +60,7 @@
       phase: GAME_PHASE.READY,
       menuOpen: true,
       introOpen: false,
+      howtoOpen: false,
       modalOpen: false,
       activeSector: CONFIG.sectors[0],
       elapsedSeconds: 0,
@@ -139,6 +140,9 @@
       introScreen: document.getElementById("intro-screen"),
       btnStartMission: document.getElementById("btn-start-mission"),
       btnSkipIntro: document.getElementById("btn-skip-intro"),
+      howtoScreen: document.getElementById("howto-screen"),
+      btnHowtoBack: document.getElementById("btn-howto-back"),
+      btnHowtoBackBottom: document.getElementById("btn-howto-back-bottom"),
     };
   }
 
@@ -291,6 +295,15 @@
       elements.btnStartMission.focus();
     } else {
       elements.canvas.focus();
+    }
+  }
+
+  function setHowtoVisibility(elements, state, visible) {
+    state.howtoOpen = visible;
+    elements.howtoScreen.classList.toggle("is-visible", visible);
+    elements.howtoScreen.setAttribute("aria-hidden", String(!visible));
+    if (visible) {
+      elements.btnHowtoBack.focus();
     }
   }
 
@@ -491,7 +504,9 @@
       state.input.pressedKeys.add(key);
 
       if (key === "escape") {
-        if (state.modalOpen) {
+        if (state.howtoOpen) {
+          setHowtoVisibility(elements, state, false);
+        } else if (state.modalOpen) {
           closeModal(elements, state);
         } else if (state.introOpen) {
           launchLevelOne(elements, state);
@@ -501,7 +516,7 @@
         return;
       }
 
-      if (state.menuOpen || state.introOpen) {
+      if (state.menuOpen || state.introOpen || state.howtoOpen) {
         return;
       }
 
@@ -559,7 +574,7 @@
             updateHUD(elements, state);
           });
         } else if (action === "howto") {
-          showHowToPlayModal(elements, state);
+          setHowtoVisibility(elements, state, true);
         } else if (action === "settings") {
           showSettingsModal(elements, state, dispatch);
         } else if (action === "credits") {
@@ -574,6 +589,14 @@
 
     elements.btnSkipIntro.addEventListener("click", () => {
       launchLevelOne(elements, state);
+    });
+
+    elements.btnHowtoBack.addEventListener("click", () => {
+      setHowtoVisibility(elements, state, false);
+    });
+
+    elements.btnHowtoBackBottom.addEventListener("click", () => {
+      setHowtoVisibility(elements, state, false);
     });
   }
 
