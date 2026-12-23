@@ -1737,3 +1737,65 @@ kbd {
   color: #ffd166;
   text-shadow: 0 0 8px rgba(255, 209, 102, 0.65);
 }
+
+/* =========================================================================
+ * Level Completion Modal
+ * ========================================================================= */
+.complete-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  text-align: center;
+}
+
+.complete-stars {
+  display: flex;
+  gap: 0.65rem;
+  font-size: 2.2rem;
+  color: var(--text-muted);
+}
+
+.complete-stars .star-earned {
+  color: #ffd166;
+  text-shadow: 0 0 18px rgba(255, 209, 102, 0.8);
+  animation: nodePulse 1.2s ease-in-out infinite alternate;
+}
+
+.complete-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.complete-stat {
+  padding: 0.65rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: rgba(8, 17, 34, 0.8);
+}
+
+.complete-stat-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 0.2rem;
+}
+
+.complete-stat-value {
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--neon-cyan);
+}
+
+.complete-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  width: 100%;
+  margin-top: 0.25rem;
+}

@@ -467,5 +467,37 @@
       <div class="levels-grid" id="levels-grid"></div>
     </div>
   </section>
+
+  <!-- Level Completion Modal -->
+  <div
+    class="menu-modal-backdrop"
+    id="complete-modal-backdrop"
+    aria-hidden="true"
+  >
+    <div
+      class="menu-modal complete-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="complete-title"
+    >
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="complete-eyebrow">SUBSTATION RESTORED</span>
+          <h3 class="modal-title" id="complete-title">LEVEL COMPLETE</h3>
+        </div>
+      </div>
+
+      <div class="modal-body complete-body">
+        <div class="complete-stars" id="complete-stars" aria-label="Star rating">
+          <span>&#9733;</span><span>&#9733;</span><span>&#9733;</span>
+        </div>
+        <div class="complete-stats" id="complete-stats"></div>
+        <div class="complete-actions">
+          <button type="button" class="btn" id="btn-replay-level">REPLAY</button>
+          <button type="button" class="btn btn-primary" id="btn-next-level">NEXT LEVEL &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
