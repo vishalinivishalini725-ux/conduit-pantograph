@@ -191,6 +191,8 @@
       showGrid: true,
       particlesEnabled: true,
       muted: false,
+      volume: 0.7,
+      audioUnlocked: false,
       dpr: 1,
       canvasScale: 1,
       fps: 0,
@@ -198,6 +200,8 @@
       fpsFrames: 0,
       assetsLoaded: false,
       lastHudSignature: "",
+      sparks: [],
+      screenFlash: null,
       input: createInputState(),
     };
   }
@@ -648,6 +652,12 @@
       "</button>" +
       "</div>" +
       '<div class="setting-row">' +
+      '<div><span class="setting-label">Master Volume</span><span class="setting-desc">Adjust synthesized audio level</span></div>' +
+      '<input type="range" id="modal-volume-slider" min="0" max="100" value="' +
+      Math.round(state.volume * 100) +
+      '">' +
+      "</div>" +
+      '<div class="setting-row">' +
       '<div><span class="setting-label">Drafting Grid</span><span class="setting-desc">Show blueprint alignment grid on canvas</span></div>' +
       '<button type="button" class="btn" id="modal-toggle-grid">' +
       (state.showGrid ? "On" : "Off") +
@@ -664,12 +674,17 @@
     openModal(elements, state, "SYSTEM PREFERENCES", "SETTINGS", html);
 
     const btnMute = document.getElementById("modal-toggle-mute");
+    const volumeSlider = document.getElementById("modal-volume-slider");
     const btnGrid = document.getElementById("modal-toggle-grid");
     const btnParticles = document.getElementById("modal-toggle-particles");
 
     btnMute.addEventListener("click", () => {
       dispatch("toggleMute");
       btnMute.textContent = state.muted ? "Off" : "On";
+    });
+    volumeSlider.addEventListener("input", () => {
+      unlockAudio(state);
+      state.volume = Number(volumeSlider.value) / 100;
     });
     btnGrid.addEventListener("click", () => {
       dispatch("toggleGrid");
@@ -749,8 +764,19 @@
 
   let audioCtx = null;
 
+  function unlockAudio(state) {
+    state.audioUnlocked = true;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx && !audioCtx) audioCtx = new Ctx();
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    } catch {
+      // Ignore audio restrictions cleanly.
+    }
+  }
+
   function playTone(state, freq, duration, type) {
-    if (state.muted) return;
+    if (state.muted || !state.audioUnlocked || state.volume <= 0) return;
     try {
       const Ctx = window.AudioContext || window.webkitAudioContext;
       if (!Ctx) return;
@@ -759,7 +785,7 @@
       const gain = audioCtx.createGain();
       osc.type = type || "sine";
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.setValueAtTime(0.1 * state.volume, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -767,6 +793,28 @@
       osc.stop(audioCtx.currentTime + duration);
     } catch {
       // Ignore audio autoplay restrictions cleanly.
+    }
+  }
+
+  function triggerScreenFlash(state, color, duration) {
+    state.screenFlash = { color, age: 0, duration: duration || 0.25 };
+  }
+
+  function spawnSparks(state, col, row, color) {
+    const wall = getWallPanelRect();
+    const center = getCellCenter(wall, state.gridCols, state.gridRows, col, row);
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (Math.PI * 2 * i) / 10 + Math.random() * 0.4;
+      const speed = 60 + Math.random() * 110;
+      state.sparks.push({
+        x: center.x,
+        y: center.y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        age: 0,
+        duration: 0.35 + Math.random() * 0.2,
+        color: color || "#00f0ff",
+      });
     }
   }
 
@@ -955,6 +1003,9 @@
 
     if (isCellHitBySurge(state, col, row)) {
       state.stability = Math.max(0, state.stability - 12);
+      playTone(state, 140, 0.22, "sawtooth");
+      spawnSparks(state, col, row, "#ff4d6d");
+      triggerScreenFlash(state, "rgba(255, 77, 109, 0.28)", 0.25);
       setActionFeedback(state, "error", "VOLTAGE SURGE! WAIT", col, row);
       return;
     }
@@ -990,6 +1041,7 @@
     state.score += 250;
     state.selectedMiniNode = null;
     playTone(state, 680, 0.12, "triangle");
+    spawnSparks(state, col, row, "#00f0ff");
     evaluateWallConnections(state, placedNode);
   }
 
@@ -1304,6 +1356,19 @@
         state.connectionBursts[i].age += dt;
         if (state.connectionBursts[i].age >= state.connectionBursts[i].duration) {
           state.connectionBursts.splice(i, 1);
+        }
+      }
+      for (let i = state.sparks.length - 1; i >= 0; i -= 1) {
+        const sp = state.sparks[i];
+        sp.age += dt;
+        sp.x += sp.vx * dt;
+        sp.y += sp.vy * dt;
+        if (sp.age >= sp.duration) state.sparks.splice(i, 1);
+      }
+      if (state.screenFlash) {
+        state.screenFlash.age += dt;
+        if (state.screenFlash.age >= state.screenFlash.duration) {
+          state.screenFlash = null;
         }
       }
     }
@@ -2022,6 +2087,29 @@
     ctx.restore();
   }
 
+  function drawSparksAndFlash(ctx, state) {
+    if (state.sparks.length) {
+      ctx.save();
+      for (let i = 0; i < state.sparks.length; i += 1) {
+        const sp = state.sparks[i];
+        ctx.globalAlpha = Math.max(0, 1 - sp.age / sp.duration);
+        ctx.fillStyle = sp.color;
+        ctx.beginPath();
+        ctx.arc(sp.x, sp.y, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    if (state.screenFlash) {
+      const f = state.screenFlash;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - f.age / f.duration);
+      ctx.fillStyle = f.color;
+      ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+      ctx.restore();
+    }
+  }
+
   function renderFrame(ctx, state) {
     drawSubstationBackground(ctx, state);
 
@@ -2036,6 +2124,7 @@
     drawPantographMachine(ctx, state);
     drawObjectiveTracker(ctx, state);
     drawActionFeedback(ctx, state);
+    drawSparksAndFlash(ctx, state);
     drawPointerReticle(ctx, state.input);
   }
 
@@ -2128,6 +2217,10 @@
 
     bindInputListeners(elements.canvas, state, elements, dispatch);
     bindUIControls(elements, state, dispatch);
+
+    // Unlock Web Audio only after first user interaction
+    window.addEventListener("pointerdown", () => unlockAudio(state), { once: true });
+    window.addEventListener("keydown", () => unlockAudio(state), { once: true });
 
     const loop = createGameLoop(ctx, elements, state, particleSystem);
     loop.start();
