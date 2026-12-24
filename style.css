@@ -1843,3 +1843,13 @@ kbd {
   width: 100%;
   margin-top: 0.25rem;
 }
+
+.pause-modal {
+  width: min(92vw, 420px);
+}
+
+.pause-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}

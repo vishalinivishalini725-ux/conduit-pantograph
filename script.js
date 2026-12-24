@@ -170,7 +170,10 @@
       introOpen: false,
       howtoOpen: false,
       levelsOpen: false,
+      pauseOpen: false,
       modalOpen: false,
+      musicVolume: 0.5,
+      animationQuality: "high",
       progress: loadProgress(),
       activeSector: CONFIG.sectors[0],
       elapsedSeconds: 0,
@@ -316,6 +319,11 @@
       completeStats: document.getElementById("complete-stats"),
       btnReplayLevel: document.getElementById("btn-replay-level"),
       btnNextLevel: document.getElementById("btn-next-level"),
+      pauseScreen: document.getElementById("pause-screen"),
+      btnPauseResume: document.getElementById("btn-pause-resume"),
+      btnPauseRestart: document.getElementById("btn-pause-restart"),
+      btnPauseSettings: document.getElementById("btn-pause-settings"),
+      btnPauseMenu: document.getElementById("btn-pause-menu"),
     };
   }
 
@@ -469,6 +477,20 @@
     } else {
       elements.canvas.focus();
     }
+  }
+
+  function setPauseVisibility(elements, state, visible) {
+    state.pauseOpen = visible;
+    elements.pauseScreen.classList.toggle("is-visible", visible);
+    elements.pauseScreen.setAttribute("aria-hidden", String(!visible));
+    if (visible) {
+      setGamePhase(state, GAME_PHASE.PAUSED);
+      elements.btnPauseResume.focus();
+    } else if (!state.menuOpen && !state.levelCompleted) {
+      setGamePhase(state, GAME_PHASE.RUNNING);
+      elements.canvas.focus();
+    }
+    updateHUD(elements, state);
   }
 
   function setHowtoVisibility(elements, state, visible) {
@@ -652,10 +674,31 @@
       "</button>" +
       "</div>" +
       '<div class="setting-row">' +
-      '<div><span class="setting-label">Master Volume</span><span class="setting-desc">Adjust synthesized audio level</span></div>' +
+      '<div><span class="setting-label">Music Volume</span><span class="setting-desc">Ambient synth level</span></div>' +
+      '<input type="range" id="modal-music-slider" min="0" max="100" value="' +
+      Math.round(state.musicVolume * 100) +
+      '">' +
+      "</div>" +
+      '<div class="setting-row">' +
+      '<div><span class="setting-label">SFX Volume</span><span class="setting-desc">Sound effects level</span></div>' +
       '<input type="range" id="modal-volume-slider" min="0" max="100" value="' +
       Math.round(state.volume * 100) +
       '">' +
+      "</div>" +
+      '<div class="setting-row">' +
+      '<div><span class="setting-label">Fullscreen Mode</span><span class="setting-desc">Toggle browser fullscreen</span></div>' +
+      '<button type="button" class="btn" id="modal-toggle-fullscreen">' +
+      (document.fullscreenElement ? "Exit" : "Enter") +
+      "</button>" +
+      "</div>" +
+      '<div class="setting-row">' +
+      '<div><span class="setting-label">Animation Quality</span><span class="setting-desc">Particle &amp; glow density</span></div>' +
+      '<button type="button" class="btn" id="modal-toggle-quality">' +
+      (state.animationQuality === "high" ? "High" : "Low") +
+      "</button>" +
+      "</div>" +
+      '<div class="setting-row">' +
+      '<div><span class="setting-label">Keyboard Controls</span><span class="setting-desc">Arrows/WASD Move &middot; Space Place &middot; R Reset &middot; ESC Pause</span></div>' +
       "</div>" +
       '<div class="setting-row">' +
       '<div><span class="setting-label">Drafting Grid</span><span class="setting-desc">Show blueprint alignment grid on canvas</span></div>' +
@@ -674,7 +717,10 @@
     openModal(elements, state, "SYSTEM PREFERENCES", "SETTINGS", html);
 
     const btnMute = document.getElementById("modal-toggle-mute");
+    const musicSlider = document.getElementById("modal-music-slider");
     const volumeSlider = document.getElementById("modal-volume-slider");
+    const btnFullscreen = document.getElementById("modal-toggle-fullscreen");
+    const btnQuality = document.getElementById("modal-toggle-quality");
     const btnGrid = document.getElementById("modal-toggle-grid");
     const btnParticles = document.getElementById("modal-toggle-particles");
 
@@ -682,9 +728,27 @@
       dispatch("toggleMute");
       btnMute.textContent = state.muted ? "Off" : "On";
     });
+    musicSlider.addEventListener("input", () => {
+      unlockAudio(state);
+      state.musicVolume = Number(musicSlider.value) / 100;
+    });
     volumeSlider.addEventListener("input", () => {
       unlockAudio(state);
       state.volume = Number(volumeSlider.value) / 100;
+    });
+    btnFullscreen.addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+        btnFullscreen.textContent = "Exit";
+      } else {
+        document.exitFullscreen().catch(() => {});
+        btnFullscreen.textContent = "Enter";
+      }
+    });
+    btnQuality.addEventListener("click", () => {
+      state.animationQuality = state.animationQuality === "high" ? "low" : "high";
+      state.particlesEnabled = state.animationQuality === "high";
+      btnQuality.textContent = state.animationQuality === "high" ? "High" : "Low";
     });
     btnGrid.addEventListener("click", () => {
       dispatch("toggleGrid");
@@ -1091,7 +1155,7 @@
       state.input.pointerDown = true;
       state.input.pointerInside = true;
       updatePointer(event);
-      if (!state.menuOpen && !state.introOpen && !state.howtoOpen && !state.levelsOpen) {
+      if (!state.menuOpen && !state.introOpen && !state.howtoOpen && !state.levelsOpen && !state.pauseOpen) {
         if (state.phase !== GAME_PHASE.RUNNING) {
           setGamePhase(state, GAME_PHASE.RUNNING);
         }
@@ -1121,21 +1185,21 @@
       state.input.pressedKeys.add(key);
 
       if (key === "escape") {
-        if (state.levelsOpen) {
+        if (state.modalOpen) {
+          closeModal(elements, state);
+        } else if (state.levelsOpen) {
           setLevelsVisibility(elements, state, false);
         } else if (state.howtoOpen) {
           setHowtoVisibility(elements, state, false);
-        } else if (state.modalOpen) {
-          closeModal(elements, state);
         } else if (state.introOpen) {
           launchLevelOne(elements, state);
-        } else {
-          setMenuVisibility(elements, state, !state.menuOpen);
+        } else if (!state.menuOpen) {
+          setPauseVisibility(elements, state, !state.pauseOpen);
         }
         return;
       }
 
-      if (state.menuOpen || state.introOpen || state.howtoOpen || state.levelsOpen) {
+      if (state.menuOpen || state.introOpen || state.howtoOpen || state.levelsOpen || state.pauseOpen) {
         return;
       }
 
@@ -1246,6 +1310,23 @@
       resetSession(state);
       setGamePhase(state, GAME_PHASE.RUNNING);
       updateHUD(elements, state);
+    });
+
+    elements.btnPauseResume.addEventListener("click", () => {
+      setPauseVisibility(elements, state, false);
+    });
+    elements.btnPauseRestart.addEventListener("click", () => {
+      setPauseVisibility(elements, state, false);
+      resetSession(state);
+      setGamePhase(state, GAME_PHASE.RUNNING);
+      updateHUD(elements, state);
+    });
+    elements.btnPauseSettings.addEventListener("click", () => {
+      showSettingsModal(elements, state, dispatch);
+    });
+    elements.btnPauseMenu.addEventListener("click", () => {
+      setPauseVisibility(elements, state, false);
+      setMenuVisibility(elements, state, true);
     });
   }
 
