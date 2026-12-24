@@ -191,6 +191,7 @@
       incorrectCount: 0,
       achievementToast: null,
       levelCompleted: false,
+      gameOver: false,
       miniNodes: CONFIG.sectors[0].pattern.map((n) => ({ ...n })),
       wallNodes: [],
       showGrid: true,
@@ -323,7 +324,13 @@
       completeStars: document.getElementById("complete-stars"),
       completeStats: document.getElementById("complete-stats"),
       btnReplayLevel: document.getElementById("btn-replay-level"),
+      btnCompleteLevels: document.getElementById("btn-complete-levels"),
       btnNextLevel: document.getElementById("btn-next-level"),
+      gameoverBackdrop: document.getElementById("gameover-modal-backdrop"),
+      gameoverReason: document.getElementById("gameover-reason"),
+      gameoverStats: document.getElementById("gameover-stats"),
+      btnGameoverRetry: document.getElementById("btn-gameover-retry"),
+      btnGameoverMenu: document.getElementById("btn-gameover-menu"),
       pauseScreen: document.getElementById("pause-screen"),
       btnPauseResume: document.getElementById("btn-pause-resume"),
       btnPauseRestart: document.getElementById("btn-pause-restart"),
@@ -805,6 +812,7 @@
     state.connectionBursts = [];
     state.incorrectCount = 0;
     state.levelCompleted = false;
+    state.gameOver = false;
     const surgeSpeed = state.activeSector.surgeSpeed || 0.45;
     state.surges = state.activeSector.hasSurges
       ? [
@@ -1087,6 +1095,33 @@
     elements.completeBackdrop.setAttribute("aria-hidden", "true");
   }
 
+  function triggerGameOver(elements, state, reason) {
+    if (state.gameOver || state.levelCompleted) return;
+    state.gameOver = true;
+    setGamePhase(state, GAME_PHASE.PAUSED);
+    playTone(state, 130, 0.35, "sawtooth");
+
+    elements.gameoverReason.textContent = reason;
+    elements.gameoverStats.innerHTML =
+      '<div class="complete-stat"><span class="complete-stat-label">Level</span><span class="complete-stat-value">' +
+      state.activeSector.code +
+      '</span></div>' +
+      '<div class="complete-stat"><span class="complete-stat-label">Final Score</span><span class="complete-stat-value">' +
+      state.score +
+      '</span></div>' +
+      '<div class="complete-stat"><span class="complete-stat-label">High Score</span><span class="complete-stat-value">' +
+      (state.progress.highScore || 0) +
+      '</span></div>';
+
+    elements.gameoverBackdrop.classList.add("is-open");
+    elements.gameoverBackdrop.setAttribute("aria-hidden", "false");
+  }
+
+  function closeGameOverModal(elements) {
+    elements.gameoverBackdrop.classList.remove("is-open");
+    elements.gameoverBackdrop.setAttribute("aria-hidden", "true");
+  }
+
   function placeOnLargeWall(state, col, row) {
     if (!state.selectedMiniNode) {
       setActionFeedback(state, "error", "SELECT MINI BLOCK FIRST", col, row);
@@ -1342,6 +1377,21 @@
       updateHUD(elements, state);
     });
 
+    elements.btnCompleteLevels.addEventListener("click", () => {
+      closeCompleteModal(elements);
+      setMenuVisibility(elements, state, true);
+      setLevelsVisibility(elements, state, true);
+    });
+    elements.btnGameoverRetry.addEventListener("click", () => {
+      closeGameOverModal(elements);
+      resetSession(state);
+      setGamePhase(state, GAME_PHASE.RUNNING);
+      updateHUD(elements, state);
+    });
+    elements.btnGameoverMenu.addEventListener("click", () => {
+      closeGameOverModal(elements);
+      setMenuVisibility(elements, state, true);
+    });
     elements.btnPauseResume.addEventListener("click", () => {
       setPauseVisibility(elements, state, false);
     });
@@ -2288,12 +2338,20 @@
       const requiredPairs = state.activeSector.requiredPairs || 3;
       if (
         !state.levelCompleted &&
+        !state.gameOver &&
         !state.menuOpen &&
-        state.phase === GAME_PHASE.RUNNING &&
-        state.wallNodes.length >= state.miniNodes.length &&
-        countOppositePolarityPairs(state) >= requiredPairs
+        state.phase === GAME_PHASE.RUNNING
       ) {
-        completeCurrentLevel(elements, state);
+        if (state.missionTimer <= 0) {
+          triggerGameOver(elements, state, "MISSION TIMER EXPIRED");
+        } else if (state.stability <= 0) {
+          triggerGameOver(elements, state, "ENERGY STABILITY DEPLETED");
+        } else if (
+          state.wallNodes.length >= state.miniNodes.length &&
+          countOppositePolarityPairs(state) >= requiredPairs
+        ) {
+          completeCurrentLevel(elements, state);
+        }
       }
 
       particleSystem.updateAndDraw(clampedDt);

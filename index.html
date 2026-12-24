@@ -504,8 +504,37 @@
         </div>
         <div class="complete-stats" id="complete-stats"></div>
         <div class="complete-actions">
+          <button type="button" class="btn" id="btn-complete-levels">LEVEL SELECT</button>
           <button type="button" class="btn" id="btn-replay-level">REPLAY</button>
           <button type="button" class="btn btn-primary" id="btn-next-level">NEXT LEVEL &rarr;</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div
+    class="menu-modal-backdrop"
+    id="gameover-modal-backdrop"
+    aria-hidden="true"
+  >
+    <div
+      class="menu-modal complete-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gameover-title"
+    >
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow" id="gameover-reason">SUBSTATION FAILURE</span>
+          <h3 class="modal-title" id="gameover-title">GAME OVER</h3>
+        </div>
+      </div>
+      <div class="modal-body complete-body">
+        <div class="complete-stats" id="gameover-stats"></div>
+        <div class="complete-actions">
+          <button type="button" class="btn" id="btn-gameover-menu">MAIN MENU</button>
+          <button type="button" class="btn btn-primary" id="btn-gameover-retry">RETRY</button>
         </div>
       </div>
     </div>
