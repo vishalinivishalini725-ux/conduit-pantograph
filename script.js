@@ -43,9 +43,13 @@
         id: 1,
         code: "LEVEL 01",
         name: "Power Initiation",
-        difficulty: "Beginner",
+        difficulty: "Easy",
         theme: "cyan",
-        description: "Calibrate the pantograph and pair your first opposite-polarity conduit blocks.",
+        timerSeconds: 150,
+        requiredPairs: 3,
+        hasSurges: false,
+        hint: "Select a blue (+) or orange (-) block on the left, then click its matching cell on the right wall.",
+        description: "Calibrate the pantograph and connect three pairs of opposite-polarity blocks.",
         pattern: [
           { col: 0, row: 1, polarity: "pos" },
           { col: 1, row: 1, polarity: "neg" },
@@ -57,14 +61,20 @@
         id: 2,
         code: "LEVEL 02",
         name: "Voltage Crossing",
-        difficulty: "Standard",
+        difficulty: "Easy–Medium",
         theme: "blue",
-        description: "Route dual plasma bridges across intersecting substation channels.",
+        timerSeconds: 110,
+        requiredPairs: 5,
+        hasSurges: true,
+        hint: "Watch the moving voltage surge! Avoid placing blocks when a surge sweeps across that row.",
+        description: "Copy a larger crossing blueprint and connect five opposite-polarity pairs while dodging voltage surges.",
         pattern: [
           { col: 1, row: 0, polarity: "pos" },
           { col: 1, row: 1, polarity: "neg" },
           { col: 1, row: 2, polarity: "pos" },
           { col: 1, row: 3, polarity: "neg" },
+          { col: 0, row: 1, polarity: "pos" },
+          { col: 2, row: 1, polarity: "pos" },
         ],
       },
       {
@@ -147,6 +157,8 @@
       selectedMiniNode: null,
       feedback: null,
       connectionBursts: [],
+      surges: [],
+      levelCompleted: false,
       miniNodes: CONFIG.sectors[0].pattern.map((n) => ({ ...n })),
       wallNodes: [],
       showGrid: true,
@@ -262,6 +274,13 @@
       levelsStarsText: document.getElementById("levels-stars-text"),
       levelsProgressFill: document.getElementById("levels-progress-fill"),
       btnLevelsBack: document.getElementById("btn-levels-back"),
+      completeBackdrop: document.getElementById("complete-modal-backdrop"),
+      completeEyebrow: document.getElementById("complete-eyebrow"),
+      completeTitle: document.getElementById("complete-title"),
+      completeStars: document.getElementById("complete-stars"),
+      completeStats: document.getElementById("complete-stats"),
+      btnReplayLevel: document.getElementById("btn-replay-level"),
+      btnNextLevel: document.getElementById("btn-next-level"),
     };
   }
 
@@ -659,13 +678,20 @@
 
   function resetSession(state) {
     state.elapsedSeconds = 0;
-    state.missionTimer = 120;
+    state.missionTimer = state.activeSector.timerSeconds || 120;
     state.score = 0;
     state.stability = 100;
     state.cursor = { col: 0, row: 0 };
     state.selectedMiniNode = null;
     state.feedback = null;
     state.connectionBursts = [];
+    state.levelCompleted = false;
+    state.surges = state.activeSector.hasSurges
+      ? [
+          { axis: "row", index: 1, pos: 0, speed: 0.45 },
+          { axis: "col", index: 2, pos: 0.5, speed: 0.35 },
+        ]
+      : [];
     state.miniNodes = state.activeSector.pattern.map((n) => ({ ...n }));
     state.wallNodes = [];
     state.fpsAccumulator = 0;
@@ -764,9 +790,96 @@
     }
   }
 
+  function countOppositePolarityPairs(state) {
+    const nodes = state.wallNodes;
+    let pairs = 0;
+    for (let i = 0; i < nodes.length; i += 1) {
+      for (let j = i + 1; j < nodes.length; j += 1) {
+        if (!arePolaritiesCompatible(nodes[i].polarity, nodes[j].polarity)) continue;
+        if (nodes[i].row === nodes[j].row || nodes[i].col === nodes[j].col) {
+          pairs += 1;
+        }
+      }
+    }
+    return pairs;
+  }
+
+  function isCellHitBySurge(state, col, row) {
+    for (let i = 0; i < state.surges.length; i += 1) {
+      const s = state.surges[i];
+      if (s.axis === "row" && s.index === row) {
+        const surgeCol = s.pos * state.gridCols;
+        if (Math.abs(surgeCol - (col + 0.5)) < 0.6) return true;
+      }
+      if (s.axis === "col" && s.index === col) {
+        const surgeRow = s.pos * state.gridRows;
+        if (Math.abs(surgeRow - (row + 0.5)) < 0.6) return true;
+      }
+    }
+    return false;
+  }
+
+  function calculateStars(state) {
+    if (state.stability >= 85 && state.missionTimer >= 45) return 3;
+    if (state.stability >= 60) return 2;
+    return 1;
+  }
+
+  function completeCurrentLevel(elements, state) {
+    if (state.levelCompleted) return;
+    state.levelCompleted = true;
+    setGamePhase(state, GAME_PHASE.PAUSED);
+
+    const stars = calculateStars(state);
+    const id = state.activeSector.id;
+    state.progress.completed[id] = true;
+    state.progress.stars[id] = Math.max(Number(state.progress.stars[id]) || 0, stars);
+    if (id < CONFIG.sectors.length) {
+      state.progress.unlockedMax = Math.max(state.progress.unlockedMax, id + 1);
+    }
+    saveProgress(state.progress);
+
+    elements.completeEyebrow.textContent = state.activeSector.code + " · SUBSTATION RESTORED";
+    elements.completeTitle.textContent = state.activeSector.name.toUpperCase() + " COMPLETE";
+    elements.completeStars.innerHTML = [1, 2, 3]
+      .map((n) => '<span class="' + (n <= stars ? "star-earned" : "") + '">\u2605</span>')
+      .join("");
+
+    const mins = Math.floor(state.missionTimer / 60);
+    const secs = Math.floor(state.missionTimer % 60);
+    const timeStr = String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
+
+    elements.completeStats.innerHTML =
+      '<div class="complete-stat"><span class="complete-stat-label">Score</span><span class="complete-stat-value">' +
+      state.score +
+      '</span></div>' +
+      '<div class="complete-stat"><span class="complete-stat-label">Time Left</span><span class="complete-stat-value">' +
+      timeStr +
+      '</span></div>' +
+      '<div class="complete-stat"><span class="complete-stat-label">Stability</span><span class="complete-stat-value">' +
+      Math.round(state.stability) +
+      '%</span></div>';
+
+    const hasNext = id < CONFIG.sectors.length;
+    elements.btnNextLevel.style.display = hasNext ? "" : "none";
+    elements.completeBackdrop.classList.add("is-open");
+    elements.completeBackdrop.setAttribute("aria-hidden", "false");
+  }
+
+  function closeCompleteModal(elements) {
+    elements.completeBackdrop.classList.remove("is-open");
+    elements.completeBackdrop.setAttribute("aria-hidden", "true");
+  }
+
   function placeOnLargeWall(state, col, row) {
     if (!state.selectedMiniNode) {
       setActionFeedback(state, "error", "SELECT MINI BLOCK FIRST", col, row);
+      return;
+    }
+
+    if (isCellHitBySurge(state, col, row)) {
+      state.stability = Math.max(0, state.stability - 12);
+      setActionFeedback(state, "error", "VOLTAGE SURGE! WAIT", col, row);
       return;
     }
 
@@ -973,6 +1086,22 @@
     elements.btnLevelsBack.addEventListener("click", () => {
       setLevelsVisibility(elements, state, false);
     });
+
+    elements.btnReplayLevel.addEventListener("click", () => {
+      closeCompleteModal(elements);
+      resetSession(state);
+      setGamePhase(state, GAME_PHASE.RUNNING);
+      updateHUD(elements, state);
+    });
+
+    elements.btnNextLevel.addEventListener("click", () => {
+      closeCompleteModal(elements);
+      const nextId = Math.min(CONFIG.sectors.length, state.activeSector.id + 1);
+      state.activeSector = CONFIG.sectors.find((s) => s.id === nextId) || CONFIG.sectors[0];
+      resetSession(state);
+      setGamePhase(state, GAME_PHASE.RUNNING);
+      updateHUD(elements, state);
+    });
   }
 
   function formatPhaseLabel(phase) {
@@ -1051,6 +1180,10 @@
         if (state.feedback.timer <= 0) {
           state.feedback = null;
         }
+      }
+      for (let i = 0; i < state.surges.length; i += 1) {
+        const s = state.surges[i];
+        s.pos = (s.pos + s.speed * dt) % 1;
       }
       for (let i = state.connectionBursts.length - 1; i >= 0; i -= 1) {
         state.connectionBursts[i].age += dt;
@@ -1375,6 +1508,75 @@
     ctx.restore();
   }
 
+  function drawVoltageSurges(ctx, wallRect, state) {
+    if (!state.surges.length) return;
+    ctx.save();
+    for (let i = 0; i < state.surges.length; i += 1) {
+      const s = state.surges[i];
+      ctx.strokeStyle = "rgba(255, 77, 109, 0.85)";
+      ctx.shadowColor = "#ff4d6d";
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 4;
+
+      if (s.axis === "row") {
+        const cw = wallRect.w / state.gridCols;
+        const ch = wallRect.h / state.gridRows;
+        const y = wallRect.y + ch * (s.index + 0.5);
+        const x = wallRect.x + s.pos * wallRect.w;
+        ctx.beginPath();
+        ctx.moveTo(Math.max(wallRect.x, x - cw * 0.45), y);
+        ctx.lineTo(Math.min(wallRect.x + wallRect.w, x + cw * 0.45), y);
+        ctx.stroke();
+      } else {
+        const ch = wallRect.h / state.gridRows;
+        const cw = wallRect.w / state.gridCols;
+        const x = wallRect.x + cw * (s.index + 0.5);
+        const y = wallRect.y + s.pos * wallRect.h;
+        ctx.beginPath();
+        ctx.moveTo(x, Math.max(wallRect.y, y - ch * 0.45));
+        ctx.lineTo(x, Math.min(wallRect.y + wallRect.h, y + ch * 0.45));
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawObjectiveTracker(ctx, state) {
+    const requiredPairs = state.activeSector.requiredPairs || 3;
+    const currentPairs = Math.min(requiredPairs, countOppositePolarityPairs(state));
+    const placed = state.wallNodes.length;
+    const total = state.miniNodes.length;
+
+    ctx.save();
+    ctx.fillStyle = "rgba(8, 17, 34, 0.86)";
+    ctx.strokeStyle = "rgba(0, 240, 255, 0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(68, 520, 332, 128, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#00f0ff";
+    ctx.font = "700 11px ui-monospace, monospace";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText("OBJECTIVE TRACKER", 84, 534);
+
+    ctx.fillStyle = "#edf4ff";
+    ctx.font = "600 12px ui-monospace, monospace";
+    ctx.fillText("• Blueprint Nodes : " + placed + " / " + total, 84, 558);
+    ctx.fillText("• Polarity Pairs  : " + currentPairs + " / " + requiredPairs, 84, 578);
+
+    ctx.fillStyle = "#98b2d6";
+    ctx.font = "500 11px 'Segoe UI', sans-serif";
+    const hint = state.activeSector.hint || "";
+    ctx.fillText(hint.slice(0, 48), 84, 606);
+    if (hint.length > 48) {
+      ctx.fillText(hint.slice(48), 84, 622);
+    }
+    ctx.restore();
+  }
+
   function drawActionFeedback(ctx, state) {
     if (!state.feedback) return;
     const fb = state.feedback;
@@ -1660,7 +1862,9 @@
     drawCornerMarks(ctx);
     drawMiniatureBlueprintPanel(ctx, state);
     drawLargeBlueprintWall(ctx, state);
+    drawVoltageSurges(ctx, getWallPanelRect(), state);
     drawPantographMachine(ctx, state);
+    drawObjectiveTracker(ctx, state);
     drawActionFeedback(ctx, state);
     drawPointerReticle(ctx, state.input);
   }
@@ -1683,6 +1887,18 @@
       const clampedDt = Math.min(rawDt, CONFIG.maxDeltaSeconds);
       updateFpsMetrics(state, rawDt);
       updateSimulation(state, clampedDt);
+
+      const requiredPairs = state.activeSector.requiredPairs || 3;
+      if (
+        !state.levelCompleted &&
+        !state.menuOpen &&
+        state.phase === GAME_PHASE.RUNNING &&
+        state.wallNodes.length >= state.miniNodes.length &&
+        countOppositePolarityPairs(state) >= requiredPairs
+      ) {
+        completeCurrentLevel(elements, state);
+      }
+
       particleSystem.updateAndDraw(clampedDt);
       renderFrame(ctx, state);
       updateHUD(elements, state);
