@@ -109,14 +109,21 @@
         name: "Reactor Overload",
         difficulty: "Hard",
         theme: "amber",
-        description: "Stabilize high-output conduits before active voltage surges destabilize the grid.",
+        timerSeconds: 95,
+        requiredPairs: 6,
+        initialStability: 75,
+        hasSurges: true,
+        surgeSpeed: 0.72,
+        hint: "Reactor unstable! Time placements between fast voltage surges to restore stability.",
+        description: "Stabilize a high-output reactor with fast voltage surges and limited initial stability.",
         pattern: [
           { col: 0, row: 0, polarity: "pos" },
-          { col: 3, row: 0, polarity: "neg" },
-          { col: 0, row: 3, polarity: "neg" },
-          { col: 3, row: 3, polarity: "pos" },
-          { col: 1, row: 1, polarity: "neg" },
+          { col: 1, row: 0, polarity: "neg" },
+          { col: 2, row: 0, polarity: "pos" },
+          { col: 2, row: 1, polarity: "neg" },
           { col: 2, row: 2, polarity: "pos" },
+          { col: 1, row: 2, polarity: "neg" },
+          { col: 0, row: 2, polarity: "pos" },
         ],
       },
       {
@@ -694,16 +701,18 @@
     state.energyRemaining =
       typeof state.activeSector.energyBudget === "number" ? state.activeSector.energyBudget : null;
     state.score = 0;
-    state.stability = 100;
+    state.stability =
+      typeof state.activeSector.initialStability === "number" ? state.activeSector.initialStability : 100;
     state.cursor = { col: 0, row: 0 };
     state.selectedMiniNode = null;
     state.feedback = null;
     state.connectionBursts = [];
     state.levelCompleted = false;
+    const surgeSpeed = state.activeSector.surgeSpeed || 0.45;
     state.surges = state.activeSector.hasSurges
       ? [
-          { axis: "row", index: 1, pos: 0, speed: 0.45 },
-          { axis: "col", index: 2, pos: 0.5, speed: 0.35 },
+          { axis: "row", index: 1, pos: 0, speed: surgeSpeed },
+          { axis: "col", index: 2, pos: 0.5, speed: surgeSpeed * 0.85 },
         ]
       : [];
     state.miniNodes = state.activeSector.pattern.map((n) => ({ ...n }));
@@ -1284,12 +1293,13 @@
     const w = CONFIG.logicalWidth;
     const h = CONFIG.logicalHeight;
 
-    // Deep substation trench gradient (underground violet tint for Level 3)
+    // Deep substation trench gradient (underground violet for Level 3, reactor crimson/purple for Level 4)
     const isMaze = state.activeSector.id === 3;
+    const isReactor = state.activeSector.id === 4;
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, isMaze ? "#0b0618" : "#050b18");
-    bg.addColorStop(0.55, isMaze ? "#170d33" : "#09162d");
-    bg.addColorStop(1, isMaze ? "#070411" : "#040812");
+    bg.addColorStop(0, isReactor ? "#18050b" : isMaze ? "#0b0618" : "#050b18");
+    bg.addColorStop(0.55, isReactor ? "#2a0b1d" : isMaze ? "#170d33" : "#09162d");
+    bg.addColorStop(1, isReactor ? "#0c040c" : isMaze ? "#070411" : "#040812");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
@@ -1607,6 +1617,17 @@
         const ch = wallRect.h / state.gridRows;
         const y = wallRect.y + ch * (s.index + 0.5);
         const x = wallRect.x + s.pos * wallRect.w;
+        // Pre-surge warning track
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 140, 40, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(wallRect.x, y);
+        ctx.lineTo(wallRect.x + wallRect.w, y);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.beginPath();
         ctx.moveTo(Math.max(wallRect.x, x - cw * 0.45), y);
         ctx.lineTo(Math.min(wallRect.x + wallRect.w, x + cw * 0.45), y);
@@ -1616,6 +1637,17 @@
         const cw = wallRect.w / state.gridCols;
         const x = wallRect.x + cw * (s.index + 0.5);
         const y = wallRect.y + s.pos * wallRect.h;
+        // Pre-surge warning track
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 140, 40, 0.25)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.moveTo(x, wallRect.y);
+        ctx.lineTo(x, wallRect.y + wallRect.h);
+        ctx.stroke();
+        ctx.restore();
+
         ctx.beginPath();
         ctx.moveTo(x, Math.max(wallRect.y, y - ch * 0.45));
         ctx.lineTo(x, Math.min(wallRect.y + wallRect.h, y + ch * 0.45));
