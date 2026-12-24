@@ -273,6 +273,10 @@
       hudScore: document.getElementById("hud-score"),
       hudTimer: document.getElementById("hud-timer"),
       hudStability: document.getElementById("hud-stability"),
+      hudStabilityChip: document.getElementById("hud-stability-chip"),
+      hudStabilityFill: document.getElementById("hud-stability-fill"),
+      hudConnections: document.getElementById("hud-connections"),
+      hudObjective: document.getElementById("hud-objective"),
       hudPhase: document.getElementById("hud-phase"),
       hudFps: document.getElementById("hud-fps"),
       hudPointer: document.getElementById("hud-pointer"),
@@ -1212,7 +1216,16 @@
     const mins = Math.floor(state.missionTimer / 60);
     const secs = Math.floor(state.missionTimer % 60);
     const timerText = String(mins).padStart(2, "0") + ":" + String(secs).padStart(2, "0");
-    const stabilityText = Math.round(state.stability) + "%";
+    const stabilityPct = Math.round(state.stability);
+    const stabilityText = stabilityPct + "%";
+    const requiredPairs = state.activeSector.requiredPairs || 3;
+    const completedPairs = Math.min(requiredPairs, countOppositePolarityPairs(state));
+    const remainingPairs = Math.max(0, requiredPairs - completedPairs);
+    const connectionsText = completedPairs + "/" + requiredPairs;
+    const objectiveText =
+      remainingPairs === 0
+        ? "Grid Synchronized"
+        : "Pair " + remainingPairs + " more conduit" + (remainingPairs > 1 ? "s" : "");
 
     const signature = [
       phaseLabel,
@@ -1222,6 +1235,8 @@
       scoreText,
       timerText,
       stabilityText,
+      connectionsText,
+      objectiveText,
       state.muted ? "1" : "0",
       state.showGrid ? "1" : "0",
     ].join("|");
@@ -1229,13 +1244,24 @@
     if (signature === state.lastHudSignature) {
       return;
     }
+    const prevScore = elements.hudScore.textContent;
     state.lastHudSignature = signature;
 
     elements.hudSector.textContent = sectorText;
     elements.hudLevel.textContent = levelText;
     elements.hudScore.textContent = scoreText;
+    if (prevScore !== scoreText && elements.hudScore.parentElement) {
+      elements.hudScore.parentElement.classList.add("is-pop");
+      window.setTimeout(() => {
+        elements.hudScore.parentElement.classList.remove("is-pop");
+      }, 200);
+    }
     elements.hudTimer.textContent = timerText;
     elements.hudStability.textContent = stabilityText;
+    elements.hudStabilityFill.style.width = Math.max(0, Math.min(100, stabilityPct)) + "%";
+    elements.hudStabilityChip.classList.toggle("is-low", stabilityPct <= 35);
+    elements.hudConnections.textContent = connectionsText;
+    elements.hudObjective.textContent = objectiveText;
     elements.hudPhase.textContent = phaseLabel;
     elements.hudFps.textContent = fpsText;
     elements.hudPointer.textContent = pointerText;

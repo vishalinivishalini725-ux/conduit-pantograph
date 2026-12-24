@@ -26,7 +26,7 @@
           <span class="metric-label">Level</span>
           <span class="metric-value" id="hud-level">01</span>
         </div>
-        <div class="metric-chip">
+        <div class="metric-chip metric-score">
           <span class="metric-label">Score</span>
           <span class="metric-value" id="hud-score">0000</span>
         </div>
@@ -34,9 +34,20 @@
           <span class="metric-label">Timer</span>
           <span class="metric-value" id="hud-timer">02:00</span>
         </div>
-        <div class="metric-chip">
+        <div class="metric-chip metric-stability" id="hud-stability-chip">
           <span class="metric-label">Stability</span>
+          <div class="stability-bar-wrap" aria-hidden="true">
+            <div class="stability-bar-fill" id="hud-stability-fill"></div>
+          </div>
           <span class="metric-value" id="hud-stability">100%</span>
+        </div>
+        <div class="metric-chip">
+          <span class="metric-label">Links</span>
+          <span class="metric-value" id="hud-connections">0/3</span>
+        </div>
+        <div class="metric-chip metric-objective">
+          <span class="metric-label">Objective</span>
+          <span class="metric-value" id="hud-objective">Pair 3 conduits</span>
         </div>
         <div class="metric-chip">
           <span class="metric-label">State</span>

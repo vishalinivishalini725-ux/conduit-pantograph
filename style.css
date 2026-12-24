@@ -144,6 +144,50 @@ body {
   text-align: right;
 }
 
+.metric-score .metric-value {
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
+  transition: transform 180ms ease, color 180ms ease;
+}
+
+.metric-score.is-pop .metric-value {
+  transform: scale(1.18);
+  color: #ffffff;
+}
+
+.stability-bar-wrap {
+  width: 64px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.stability-bar-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--electric-blue), var(--neon-cyan));
+  transition: width 220ms ease, background 220ms ease;
+}
+
+.metric-stability.is-low {
+  border-color: rgba(255, 77, 109, 0.75);
+  box-shadow: 0 0 14px rgba(255, 77, 109, 0.35);
+  animation: surgeFlash 0.9s ease-in-out infinite alternate;
+}
+
+.metric-stability.is-low .stability-bar-fill {
+  background: linear-gradient(90deg, #ff4d6d, #ff8c28);
+}
+
+.metric-stability.is-low .metric-value {
+  color: #ff4d6d;
+}
+
+.metric-objective .metric-value {
+  min-width: auto;
+  color: var(--neon-violet);
+}
+
 .hud-controls {
   display: flex;
   align-items: center;
