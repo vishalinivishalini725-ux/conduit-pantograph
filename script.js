@@ -81,15 +81,26 @@
         id: 3,
         code: "LEVEL 03",
         name: "The Plasma Maze",
-        difficulty: "Intermediate",
+        difficulty: "Medium",
         theme: "violet",
-        description: "Navigate tight blueprint corridors while scaling nodes onto the energy wall.",
+        timerSeconds: 100,
+        requiredPairs: 5,
+        energyBudget: 7,
+        hasSurges: false,
+        blockedCells: [
+          { col: 0, row: 1 },
+          { col: 3, row: 0 },
+          { col: 1, row: 3 },
+        ],
+        hint: "Navigate around blocked cells and route the maze path within your energy budget.",
+        description: "Navigate an underground plasma maze with blocked cells and limited energy.",
         pattern: [
           { col: 0, row: 0, polarity: "pos" },
           { col: 1, row: 0, polarity: "neg" },
           { col: 1, row: 1, polarity: "pos" },
           { col: 2, row: 1, polarity: "neg" },
           { col: 2, row: 2, polarity: "pos" },
+          { col: 3, row: 2, polarity: "neg" },
         ],
       },
       {
@@ -149,6 +160,7 @@
       activeSector: CONFIG.sectors[0],
       elapsedSeconds: 0,
       missionTimer: 120,
+      energyRemaining: null,
       score: 0,
       stability: 100,
       gridCols: 4,
@@ -679,6 +691,8 @@
   function resetSession(state) {
     state.elapsedSeconds = 0;
     state.missionTimer = state.activeSector.timerSeconds || 120;
+    state.energyRemaining =
+      typeof state.activeSector.energyBudget === "number" ? state.activeSector.energyBudget : null;
     state.score = 0;
     state.stability = 100;
     state.cursor = { col: 0, row: 0 };
@@ -712,6 +726,35 @@
     state.cursor.row = Math.max(0, Math.min(state.gridRows - 1, state.cursor.row + dRow));
   }
 
+  let audioCtx = null;
+
+  function playTone(state, freq, duration, type) {
+    if (state.muted) return;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!audioCtx) audioCtx = new Ctx();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    } catch {
+      // Ignore audio autoplay restrictions cleanly.
+    }
+  }
+
+  function isCellBlocked(state, col, row) {
+    const blocked = state.activeSector.blockedCells;
+    if (!blocked) return false;
+    return blocked.some((b) => b.col === col && b.row === row);
+  }
+
   function setActionFeedback(state, type, text, col, row) {
     state.feedback = {
       type,
@@ -723,8 +766,14 @@
   }
 
   function selectMiniatureBlock(state, col, row) {
+    if (isCellBlocked(state, col, row)) {
+      playTone(state, 180, 0.14, "sawtooth");
+      setActionFeedback(state, "error", "CELL BLOCKED", col, row);
+      return;
+    }
     const miniMatch = state.miniNodes.find((n) => n.col === col && n.row === row);
     if (!miniMatch) {
+      playTone(state, 200, 0.1, "triangle");
       setActionFeedback(state, "error", "NO BLUEPRINT BLOCK", col, row);
       return;
     }
@@ -734,6 +783,7 @@
       return;
     }
     state.selectedMiniNode = { ...miniMatch };
+    playTone(state, 520, 0.09, "sine");
     setActionFeedback(state, "info", "PANTOGRAPH LOCKED", col, row);
   }
 
@@ -883,20 +933,37 @@
       return;
     }
 
+    if (isCellBlocked(state, col, row)) {
+      playTone(state, 160, 0.16, "sawtooth");
+      setActionFeedback(state, "error", "CELL BLOCKED", col, row);
+      return;
+    }
+
+    if (state.energyRemaining !== null && state.energyRemaining <= 0) {
+      playTone(state, 150, 0.18, "sawtooth");
+      setActionFeedback(state, "error", "OUT OF ENERGY", col, row);
+      return;
+    }
+
     const targetMatches =
       state.selectedMiniNode.col === col && state.selectedMiniNode.row === row;
     const alreadyPlaced = state.wallNodes.some((n) => n.col === col && n.row === row);
 
     if (!targetMatches || alreadyPlaced) {
       state.stability = Math.max(0, state.stability - 8);
+      playTone(state, 190, 0.14, "sawtooth");
       setActionFeedback(state, "error", "ALIGNMENT MISMATCH", col, row);
       return;
     }
 
+    if (state.energyRemaining !== null) {
+      state.energyRemaining = Math.max(0, state.energyRemaining - 1);
+    }
     const placedNode = { ...state.selectedMiniNode };
     state.wallNodes.push(placedNode);
     state.score += 250;
     state.selectedMiniNode = null;
+    playTone(state, 680, 0.12, "triangle");
     evaluateWallConnections(state, placedNode);
   }
 
@@ -1217,11 +1284,12 @@
     const w = CONFIG.logicalWidth;
     const h = CONFIG.logicalHeight;
 
-    // Deep substation trench gradient
+    // Deep substation trench gradient (underground violet tint for Level 3)
+    const isMaze = state.activeSector.id === 3;
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, "#050b18");
-    bg.addColorStop(0.55, "#09162d");
-    bg.addColorStop(1, "#040812");
+    bg.addColorStop(0, isMaze ? "#0b0618" : "#050b18");
+    bg.addColorStop(0.55, isMaze ? "#170d33" : "#09162d");
+    bg.addColorStop(1, isMaze ? "#070411" : "#040812");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
@@ -1326,13 +1394,29 @@
       for (let c = 0; c < state.gridCols; c += 1) {
         const x = rect.x + c * cw;
         const y = rect.y + r * ch;
+        const blocked = isCellBlocked(state, c, r);
         const isSelected = state.cursor.col === c && state.cursor.row === r;
 
-        ctx.strokeStyle = isSelected ? "#00f0ff" : "rgba(0, 240, 255, 0.2)";
+        ctx.strokeStyle = blocked
+          ? "rgba(255, 77, 109, 0.55)"
+          : isSelected
+            ? "#00f0ff"
+            : "rgba(0, 240, 255, 0.2)";
         ctx.lineWidth = isSelected ? 2 : 1;
-        ctx.fillStyle = isSelected ? "rgba(0, 240, 255, 0.14)" : "rgba(12, 26, 52, 0.55)";
+        ctx.fillStyle = blocked
+          ? "rgba(60, 12, 24, 0.72)"
+          : isSelected
+            ? "rgba(0, 240, 255, 0.14)"
+            : "rgba(12, 26, 52, 0.55)";
         ctx.fillRect(x + 3, y + 3, cw - 6, ch - 6);
         ctx.strokeRect(x + 3, y + 3, cw - 6, ch - 6);
+        if (blocked) {
+          ctx.fillStyle = "rgba(255, 77, 109, 0.75)";
+          ctx.font = "700 14px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("X", x + cw * 0.5, y + ch * 0.5);
+        }
       }
     }
     ctx.restore();
@@ -1566,6 +1650,10 @@
     ctx.font = "600 12px ui-monospace, monospace";
     ctx.fillText("• Blueprint Nodes : " + placed + " / " + total, 84, 558);
     ctx.fillText("• Polarity Pairs  : " + currentPairs + " / " + requiredPairs, 84, 578);
+    if (state.energyRemaining !== null) {
+      ctx.fillStyle = state.energyRemaining <= 2 ? "#ff4d6d" : "#ffd166";
+      ctx.fillText("• Energy Budget   : " + state.energyRemaining, 84, 596);
+    }
 
     ctx.fillStyle = "#98b2d6";
     ctx.font = "500 11px 'Segoe UI', sans-serif";
