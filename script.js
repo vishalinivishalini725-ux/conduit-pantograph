@@ -130,9 +130,15 @@
         id: 5,
         code: "LEVEL 05",
         name: "The Final Conduit",
-        difficulty: "Master",
+        difficulty: "Expert",
         theme: "magenta",
-        description: "Restore the central city core under strict timer pressure and full-scale routing.",
+        timerSeconds: 90,
+        requiredPairs: 7,
+        initialStability: 70,
+        hasSurges: true,
+        surgeSpeed: 0.85,
+        hint: "Final Core! Route all 8 nodes and 7 polarity pairs before time expires.",
+        description: "Restore the central city reactor under expert surge speed and strict timer pressure.",
         pattern: [
           { col: 0, row: 0, polarity: "pos" },
           { col: 1, row: 0, polarity: "neg" },
@@ -140,6 +146,8 @@
           { col: 2, row: 1, polarity: "neg" },
           { col: 2, row: 2, polarity: "pos" },
           { col: 3, row: 2, polarity: "neg" },
+          { col: 3, row: 3, polarity: "pos" },
+          { col: 2, row: 3, polarity: "neg" },
         ],
       },
     ]),
@@ -920,6 +928,11 @@
       '%</span></div>';
 
     const hasNext = id < CONFIG.sectors.length;
+    if (!hasNext) {
+      elements.completeEyebrow.textContent = "CENTRAL REACTOR ACTIVATED";
+      elements.completeTitle.textContent = "GAME COMPLETED — VICTORY!";
+      playTone(state, 880, 0.28, "triangle");
+    }
     elements.btnNextLevel.style.display = hasNext ? "" : "none";
     elements.completeBackdrop.classList.add("is-open");
     elements.completeBackdrop.setAttribute("aria-hidden", "false");
@@ -1293,15 +1306,26 @@
     const w = CONFIG.logicalWidth;
     const h = CONFIG.logicalHeight;
 
-    // Deep substation trench gradient (underground violet for Level 3, reactor crimson/purple for Level 4)
+    // Deep substation trench gradient (underground violet for Level 3, reactor crimson/purple for Level 4, central core for Level 5)
     const isMaze = state.activeSector.id === 3;
     const isReactor = state.activeSector.id === 4;
+    const isFinal = state.activeSector.id === 5;
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, isReactor ? "#18050b" : isMaze ? "#0b0618" : "#050b18");
-    bg.addColorStop(0.55, isReactor ? "#2a0b1d" : isMaze ? "#170d33" : "#09162d");
-    bg.addColorStop(1, isReactor ? "#0c040c" : isMaze ? "#070411" : "#040812");
+    bg.addColorStop(0, isFinal ? "#0c0720" : isReactor ? "#18050b" : isMaze ? "#0b0618" : "#050b18");
+    bg.addColorStop(0.55, isFinal ? "#1b1042" : isReactor ? "#2a0b1d" : isMaze ? "#170d33" : "#09162d");
+    bg.addColorStop(1, isFinal ? "#070414" : isReactor ? "#0c040c" : isMaze ? "#070411" : "#040812");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
+
+    // Final Reactor Activation Illumination when Level 5 is completed
+    if (isFinal && state.levelCompleted) {
+      const glow = ctx.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, w * 0.7);
+      glow.addColorStop(0, "rgba(0, 240, 255, 0.32)");
+      glow.addColorStop(0.5, "rgba(181, 101, 255, 0.2)");
+      glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+    }
 
     // Animated environmental lighting sweep
     const sweepX = ((state.elapsedSeconds * 90) % (w + 400)) - 200;
