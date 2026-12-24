@@ -637,6 +637,24 @@ kbd {
   text-shadow:
     0 0 18px rgba(0, 240, 255, 0.45),
     0 0 38px rgba(45, 125, 255, 0.35);
+  animation: titleGlow 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes titleGlow {
+  from {
+    text-shadow:
+      0 0 16px rgba(0, 240, 255, 0.4),
+      0 0 32px rgba(45, 125, 255, 0.3);
+  }
+  to {
+    text-shadow:
+      0 0 26px rgba(0, 240, 255, 0.8),
+      0 0 54px rgba(181, 101, 255, 0.55);
+  }
+}
+
+#hud-timer {
+  text-shadow: 0 0 10px rgba(0, 240, 255, 0.55);
 }
 
 .menu-tagline {

@@ -209,6 +209,7 @@
       lastPlacementAt: 0,
       sparks: [],
       screenFlash: null,
+      levelIntroTimer: 2.2,
       input: createInputState(),
     };
   }
@@ -816,6 +817,7 @@
     state.incorrectCount = 0;
     state.levelCompleted = false;
     state.gameOver = false;
+    state.levelIntroTimer = 2.2;
     const surgeSpeed = state.activeSector.surgeSpeed || 0.45;
     state.surges = state.activeSector.hasSurges
       ? [
@@ -1539,11 +1541,35 @@
           state.screenFlash = null;
         }
       }
-      if (state.achievementToast) {
+      if (state.levelIntroTimer > 0) {
+      const alpha = Math.min(1, state.levelIntroTimer);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(5, 10, 20, 0.88)";
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(CONFIG.logicalWidth * 0.5 - 210, 68, 420, 56, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#00f0ff";
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(state.activeSector.code + " // " + state.activeSector.difficulty.toUpperCase(), CONFIG.logicalWidth * 0.5, 78);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 17px 'Segoe UI', sans-serif";
+      ctx.fillText(state.activeSector.name.toUpperCase(), CONFIG.logicalWidth * 0.5, 96);
+      ctx.restore();
+    }
+    if (state.achievementToast) {
         state.achievementToast.timer -= dt;
         if (state.achievementToast.timer <= 0) {
           state.achievementToast = null;
         }
+      }
+      if (state.levelIntroTimer > 0) {
+        state.levelIntroTimer = Math.max(0, state.levelIntroTimer - dt);
       }
     }
   }
@@ -1571,19 +1597,35 @@
     const w = CONFIG.logicalWidth;
     const h = CONFIG.logicalHeight;
 
-    // Deep substation trench gradient (underground violet for Level 3, reactor crimson/purple for Level 4, central core for Level 5)
-    const isMaze = state.activeSector.id === 3;
-    const isReactor = state.activeSector.id === 4;
-    const isFinal = state.activeSector.id === 5;
+    // Distinct substation trench gradient per level (1..5)
+    const id = state.activeSector.id;
     const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, isFinal ? "#0c0720" : isReactor ? "#18050b" : isMaze ? "#0b0618" : "#050b18");
-    bg.addColorStop(0.55, isFinal ? "#1b1042" : isReactor ? "#2a0b1d" : isMaze ? "#170d33" : "#09162d");
-    bg.addColorStop(1, isFinal ? "#070414" : isReactor ? "#0c040c" : isMaze ? "#070411" : "#040812");
+    if (id === 1) {
+      bg.addColorStop(0, "#04101f");
+      bg.addColorStop(0.55, "#09213f");
+      bg.addColorStop(1, "#030a14");
+    } else if (id === 2) {
+      bg.addColorStop(0, "#060e24");
+      bg.addColorStop(0.55, "#0c1f4a");
+      bg.addColorStop(1, "#040816");
+    } else if (id === 3) {
+      bg.addColorStop(0, "#0b0618");
+      bg.addColorStop(0.55, "#170d33");
+      bg.addColorStop(1, "#070411");
+    } else if (id === 4) {
+      bg.addColorStop(0, "#18050b");
+      bg.addColorStop(0.55, "#2a0b1d");
+      bg.addColorStop(1, "#0c040c");
+    } else {
+      bg.addColorStop(0, "#0c0720");
+      bg.addColorStop(0.55, "#1b1042");
+      bg.addColorStop(1, "#070414");
+    }
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
     // Final Reactor Activation Illumination when Level 5 is completed
-    if (isFinal && state.levelCompleted) {
+    if (id === 5 && state.levelCompleted) {
       const glow = ctx.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, w * 0.7);
       glow.addColorStop(0, "rgba(0, 240, 255, 0.32)");
       glow.addColorStop(0.5, "rgba(181, 101, 255, 0.2)");
@@ -1810,6 +1852,15 @@
         ctx.fillStyle = "#ffffff";
         ctx.beginPath();
         ctx.arc((a.x + b.x) * 0.5, (a.y + b.y) * 0.5, 4.5 + pulse * 2, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Flowing energy pulse traveling along the completed bridge
+        const flowT = (state.elapsedSeconds * 0.9 + (i + j) * 0.25) % 1;
+        const fx = a.x + (b.x - a.x) * flowT;
+        const fy = a.y + (b.y - a.y) * flowT;
+        ctx.fillStyle = "#00f0ff";
+        ctx.beginPath();
+        ctx.arc(fx, fy, 4, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -2280,6 +2331,27 @@
       ctx.globalAlpha = Math.max(0, 1 - f.age / f.duration);
       ctx.fillStyle = f.color;
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+      ctx.restore();
+    }
+    if (state.levelIntroTimer > 0) {
+      const alpha = Math.min(1, state.levelIntroTimer);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = "rgba(5, 10, 20, 0.88)";
+      ctx.strokeStyle = "#00f0ff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(CONFIG.logicalWidth * 0.5 - 210, 68, 420, 56, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#00f0ff";
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillText(state.activeSector.code + " // " + state.activeSector.difficulty.toUpperCase(), CONFIG.logicalWidth * 0.5, 78);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 17px 'Segoe UI', sans-serif";
+      ctx.fillText(state.activeSector.name.toUpperCase(), CONFIG.logicalWidth * 0.5, 96);
       ctx.restore();
     }
     if (state.achievementToast) {
