@@ -188,6 +188,8 @@
       feedback: null,
       connectionBursts: [],
       surges: [],
+      incorrectCount: 0,
+      achievementToast: null,
       levelCompleted: false,
       miniNodes: CONFIG.sectors[0].pattern.map((n) => ({ ...n })),
       wallNodes: [],
@@ -210,7 +212,7 @@
   }
 
   function loadProgress() {
-    const fallback = { unlockedMax: 1, completed: {}, stars: {} };
+    const fallback = { unlockedMax: 1, completed: {}, stars: {}, achievements: {}, highScore: 0 };
     try {
       const raw = window.localStorage.getItem(CONFIG.storageKey);
       if (!raw) return fallback;
@@ -219,6 +221,9 @@
         unlockedMax: Math.max(1, Number(parsed.unlockedMax) || 1),
         completed: parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {},
         stars: parsed.stars && typeof parsed.stars === "object" ? parsed.stars : {},
+        achievements:
+          parsed.achievements && typeof parsed.achievements === "object" ? parsed.achievements : {},
+        highScore: Number(parsed.highScore) || 0,
       };
     } catch {
       return fallback;
@@ -798,6 +803,7 @@
     state.selectedMiniNode = null;
     state.feedback = null;
     state.connectionBursts = [];
+    state.incorrectCount = 0;
     state.levelCompleted = false;
     const surgeSpeed = state.activeSector.surgeSpeed || 0.45;
     state.surges = state.activeSector.hasSurges
@@ -958,6 +964,7 @@
     if (validLinks > 0) {
       state.stability = Math.min(100, state.stability + validLinks * 6);
       state.score += validLinks * 100;
+      unlockAchievement(state, "first_connection", "First Connection");
       setActionFeedback(
         state,
         "success",
@@ -967,7 +974,9 @@
       );
     } else if (invalidLinks > 0) {
       state.stability = Math.max(0, state.stability - 5);
-      setActionFeedback(state, "error", "SAME POLARITY WARNING", placedNode.col, placedNode.row);
+      state.score = Math.max(0, state.score - 50);
+      state.incorrectCount += 1;
+      setActionFeedback(state, "error", "SAME POLARITY -50", placedNode.col, placedNode.row);
     } else {
       setActionFeedback(state, "success", "CONDUIT LOCKED +250", placedNode.col, placedNode.row);
     }
@@ -1008,18 +1017,37 @@
     return 1;
   }
 
+  function unlockAchievement(state, id, title) {
+    if (state.progress.achievements[id]) return;
+    state.progress.achievements[id] = true;
+    saveProgress(state.progress);
+    state.achievementToast = { title, timer: 3.0 };
+    playTone(state, 960, 0.2, "triangle");
+  }
+
   function completeCurrentLevel(elements, state) {
     if (state.levelCompleted) return;
     state.levelCompleted = true;
     setGamePhase(state, GAME_PHASE.PAUSED);
 
+    const timeBonus = Math.round(state.missionTimer) * 5;
+    state.score += 500 + timeBonus;
+
     const stars = calculateStars(state);
     const id = state.activeSector.id;
     state.progress.completed[id] = true;
     state.progress.stars[id] = Math.max(Number(state.progress.stars[id]) || 0, stars);
+    state.progress.highScore = Math.max(state.progress.highScore || 0, state.score);
     if (id < CONFIG.sectors.length) {
       state.progress.unlockedMax = Math.max(state.progress.unlockedMax, id + 1);
     }
+
+    if (id === 1) unlockAchievement(state, "energy_engineer", "Energy Engineer");
+    if (state.incorrectCount === 0) unlockAchievement(state, "perfect_alignment", "Perfect Alignment");
+    if (id === 4) unlockAchievement(state, "voltage_survivor", "Voltage Survivor");
+    const allDone = CONFIG.sectors.every((s) => Boolean(state.progress.completed[s.id]));
+    if (allDone) unlockAchievement(state, "master_conduit", "Master Conduit");
+
     saveProgress(state.progress);
 
     elements.completeEyebrow.textContent = state.activeSector.code + " · SUBSTATION RESTORED";
@@ -1092,8 +1120,10 @@
 
     if (!targetMatches || alreadyPlaced) {
       state.stability = Math.max(0, state.stability - 8);
+      state.score = Math.max(0, state.score - 50);
+      state.incorrectCount += 1;
       playTone(state, 190, 0.14, "sawtooth");
-      setActionFeedback(state, "error", "ALIGNMENT MISMATCH", col, row);
+      setActionFeedback(state, "error", "ALIGNMENT MISMATCH -50", col, row);
       return;
     }
 
@@ -1450,6 +1480,12 @@
         state.screenFlash.age += dt;
         if (state.screenFlash.age >= state.screenFlash.duration) {
           state.screenFlash = null;
+        }
+      }
+      if (state.achievementToast) {
+        state.achievementToast.timer -= dt;
+        if (state.achievementToast.timer <= 0) {
+          state.achievementToast = null;
         }
       }
     }
@@ -2187,6 +2223,27 @@
       ctx.globalAlpha = Math.max(0, 1 - f.age / f.duration);
       ctx.fillStyle = f.color;
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+      ctx.restore();
+    }
+    if (state.achievementToast) {
+      const t = state.achievementToast;
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, t.timer);
+      ctx.fillStyle = "rgba(8, 17, 34, 0.94)";
+      ctx.strokeStyle = "#ffd166";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(CONFIG.logicalWidth - 320, 24, 290, 48, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffd166";
+      ctx.font = "700 11px ui-monospace, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      ctx.fillText("ACHIEVEMENT UNLOCKED", CONFIG.logicalWidth - 304, 33);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "700 13px 'Segoe UI', sans-serif";
+      ctx.fillText(t.title, CONFIG.logicalWidth - 304, 49);
       ctx.restore();
     }
   }
