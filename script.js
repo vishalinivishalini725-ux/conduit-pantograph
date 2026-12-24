@@ -206,6 +206,7 @@
       fpsFrames: 0,
       assetsLoaded: false,
       lastHudSignature: "",
+      lastPlacementAt: 0,
       sparks: [],
       screenFlash: null,
       input: createInputState(),
@@ -451,8 +452,10 @@
 
         ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 10;
+        if (state.animationQuality === "high") {
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 8;
+        }
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
         ctx.fill();
@@ -1175,6 +1178,10 @@
   }
 
   function placeNodeAtCursor(state) {
+    const now = performance.now();
+    if (now - state.lastPlacementAt < 120) return;
+    state.lastPlacementAt = now;
+
     const { col, row } = state.cursor;
     if (!state.selectedMiniNode) {
       selectMiniatureBlock(state, col, row);
